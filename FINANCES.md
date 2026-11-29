@@ -1,4 +1,4 @@
-# 💷 My Money Tracker
+# 💵 My Money Tracker
 
 Last updated: **29 November 2026**
 
