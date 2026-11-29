@@ -21,10 +21,12 @@ Started: November 29, 2026
 
 | Account        | Balance | Last updated |
 |----------------|--------:|--------------|
-| Emergency fund | $0.00\* | 2026-11-29   |
-| Savings        | $0.00\* | 2026-11-29   |
+| Emergency fund | $500.00   | 2026-11-29   |
+| Savings        | $1,285.00 | 2026-11-29   |
+| Main (checking)| $2,270.00 | 2026-11-29   |
+| **Total**      | **$4,055.00** | 2026-11-29 |
 
-\*Starting balances not given yet. These only count money added or taken out from this point on.
+Starting balances as of November 29, 2026.
 
 ---
 
@@ -32,6 +34,7 @@ Started: November 29, 2026
 
 | Month | Emergency +  | Savings +  | Left-over unspent | Half to savings | Withdrawals | Emergency balance | Savings balance |
 |-------|-------------:|-----------:|------------------:|----------------:|------------:|------------------:|----------------:|
+| Starting point (Nov 29) | — | — | — | — | — | $500.00 | $1,285.00 |
 | _Dec 2026_ |      |            |                   |                 |             |                   |                 |
 
 ---
