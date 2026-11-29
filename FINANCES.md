@@ -1,56 +1,84 @@
-# Finances & Savings Tracker
+# 💷 My Money Tracker
 
-Started: November 29, 2026
+Last updated: **29 November 2026**
 
-## The plan (every monthly paycheck)
+&nbsp;
 
-| Where it goes     | Amount     |
-|-------------------|-----------:|
-| Emergency fund    | $250       |
-| Savings           | $1,000     |
-| Left over to spend| $1,250     |
-| **Paycheck total**| **$2,500** |
+## 1. What I have now
 
-**Left-over rule:** At the end of each month, whatever is still unspent from the $1,250 counts as "saved left-over". **Half of it goes into savings.** The other half stays in checking as a buffer.
+| Account | Money |
+|---|---:|
+| 🛟 Emergency | **$500** |
+| 🏦 Savings | **$1,285** |
+| 💳 Main | **$2,270** |
+| ➕ Total | **$4,055** |
 
-**Withdrawal rule:** If I take anything out of savings or the emergency fund, I log it below with the date, amount and reason.
+&nbsp;
 
----
+## 2. Every payday
 
-## Current balances
+| Where | Amount |
+|---|---:|
+| 🛟 Emergency | **$250** |
+| 🏦 Savings | **$1,000** |
+| 💳 Spending | **$1,250** |
 
-| Account        | Balance | Last updated |
-|----------------|--------:|--------------|
-| Emergency fund | $500.00   | 2026-11-29   |
-| Savings        | $1,285.00 | 2026-11-29   |
-| Main (checking)| $2,270.00 | 2026-11-29   |
-| **Total**      | **$4,055.00** | 2026-11-29 |
+&nbsp;
 
-Starting balances as of November 29, 2026.
+## 3. My rules
 
----
+- **Rule 1:** Pay day. Move $250 to Emergency. Move $1,000 to Savings.
+- **Rule 2:** End of month. Look at what is left of the $1,250.
+- **Rule 3:** Put **half** of what is left into Savings.
+- **Rule 4:** If I take money out of Emergency or Savings, write it down below. Say why.
 
-## Monthly log
-
-| Month | Emergency +  | Savings +  | Left-over unspent | Half to savings | Withdrawals | Emergency balance | Savings balance |
-|-------|-------------:|-----------:|------------------:|----------------:|------------:|------------------:|----------------:|
-| Starting point (Nov 29) | — | — | — | — | — | $500.00 | $1,285.00 |
-| _Dec 2026_ |      |            |                   |                 |             |                   |                 |
+&nbsp;
 
 ---
 
-## Withdrawal log (savings & emergency fund)
+## 4. Money taken out
 
-| Date | Account | Amount | Reason | Balance after |
-|------|---------|-------:|--------|--------------:|
-| _none yet_ | | | | |
+Nothing taken out yet. ✅
+
+<!--
+How to add one:
+
+### 📅 Date
+- From: Emergency or Savings
+- Amount: $
+- Why:
+- Left after: $
+-->
+
+&nbsp;
 
 ---
 
-## Left-over spending notes
+## 5. Month by month
 
-Things I spent the $1,250 on this month, if I want to keep an eye on them:
+### 📅 Start — 29 November 2026
 
-| Date | Item / category | Amount | Left-over remaining |
-|------|-----------------|-------:|--------------------:|
-| _none yet_ | | | $1,250.00 |
+- 🛟 Emergency: **$500**
+- 🏦 Savings: **$1,285**
+
+&nbsp;
+
+### 📅 December 2026
+
+- Added to Emergency: —
+- Added to Savings: —
+- Spending left at end: —
+- Half to Savings: —
+- Taken out: —
+- 🛟 Emergency now: —
+- 🏦 Savings now: —
+
+&nbsp;
+
+---
+
+## 6. Spending this month
+
+Started with: **$1,250**
+
+Nothing spent yet.
