@@ -18,8 +18,30 @@ Last updated: **30 November 2026**
 ## 2. 🏠 My big goal: a mortgage
 
 - **When:** by age 23 to 24
-- **Saving for:** a house deposit
-- **Deposit target:** to be set (I need a house price first)
+- **Want:** a house with 3 bedrooms
+- **My pay:** €35,000 a year before tax
+- **Deposit target:** **€35,000**
+
+**Progress:** €1,285 of €35,000
+
+⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **4%**
+
+&nbsp;
+
+### What I could buy (today's rules, on my own)
+
+| Item | Money |
+|---|---:|
+| 🏦 Bank loan (4 × my pay) | **€140,000** |
+| 💶 My deposit | **€35,000** |
+| 🏠 House price I can afford | **about €175,000** |
+| 📆 Mortgage payment each month | **about €630 – €670** |
+
+My pay goes up → the bank lends more.
+
+&nbsp;
+
+### Savings plan
 
 If I save €1,000 every month and take nothing out:
 
