@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share Calc</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --card: #ffffff; --ink: #1d1d1b; --muted: #5c5c57;
+    --line: #dcdad3; --accent: #1f6f5c; --accent-soft: #e3f1ec; --warn: #a14a1a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --card: #20201d; --ink: #f1efe8; --muted: #a8a69e;
+      --line: #3a3934; --accent: #5cc2a5; --accent-soft: #1d3530; --warn: #f0a070;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--ink);
+    font: 18px/1.5 Verdana, "Segoe UI", system-ui, sans-serif; letter-spacing: 0.01em;
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 12px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 14px; max-width: 520px;
+  }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin: 8px 0 4px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  input {
+    width: 100%; font: inherit; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  }
+  input:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .out {
+    margin-top: 12px; background: var(--accent-soft); border-radius: 8px; padding: 10px 12px;
+  }
+  .big { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+  .out p { margin: 2px 0; }
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+  .warn { color: var(--warn); font-weight: 700; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.9rem; }
+  .check input { width: auto; }
+</style>
+</head>
+<body>
+<h1>Share Calc 🇮🇪</h1>
+
+<!-- 1. Percentage -->
+<section class="card">
+  <h2>1. Percentage of a number</h2>
+  <div class="row">
+    <div><label for="p-pct">Percent (%)</label><input id="p-pct" type="number" value="20" step="any"></div>
+    <div><label for="p-num">Of number</label><input id="p-num" type="number" value="8" step="any"></div>
+  </div>
+  <div class="out"><p><span class="big" id="p-out"></span></p><p id="p-how"></p></div>
+</section>
+
+<!-- 2. Share gain + Irish CGT -->
+<section class="card">
+  <h2>2. Share gain after Irish tax</h2>
+  <div class="row">
+    <div><label for="g-buy">Buy amount (€)</label><input id="g-buy" type="number" value="1000" step="any"></div>
+    <div><label for="g-pct">Gain (%)</label><input id="g-pct" type="number" value="7" step="any"></div>
+  </div>
+  <label class="check"><input id="g-exempt" type="checkbox" checked> Use €1,270 yearly CGT exemption</label>
+  <div class="out">
+    <p>Gain: <strong id="g-gain"></strong></p>
+    <p>CGT (33%): <strong id="g-tax"></strong></p>
+    <p>You keep: <span class="big" id="g-keep"></span></p>
+    <p>New value after tax: <strong id="g-total"></strong></p>
+  </div>
+  <p class="note">CGT is 33% on gains. €1,270 exemption is per person, per year. Dividends and ETFs are taxed differently. Check revenue.ie.</p>
+</section>
+
+<!-- 3. Growth over years -->
+<section class="card">
+  <h2>3. Growth over years</h2>
+  <div class="row">
+    <div><label for="c-start">Start (€)</label><input id="c-start" type="number" value="8" step="any"></div>
+    <div><label for="c-rate">Rate per year (%)</label><input id="c-rate" type="number" value="7" step="any"></div>
+    <div><label for="c-yrs">Years</label><input id="c-yrs" type="number" value="10" step="1" min="0"></div>
+  </div>
+  <div class="out">
+    <p>End value: <span class="big" id="c-end"></span></p>
+    <p>Total growth: <strong id="c-growth"></strong></p>
+    <p>Doubles in about: <strong id="c-double"></strong></p>
+  </div>
+  <p class="note">Before tax and fees. Past returns do not promise future returns.</p>
+</section>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const num = id => parseFloat($(id).value) || 0;
+  const eur = n => "€" + n.toLocaleString("en-IE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = n => n.toLocaleString("en-IE", { maximumFractionDigits: 4 });
+
+  function calc() {
+    // 1. Percentage
+    const pct = num("p-pct"), n = num("p-num");
+    const res = pct / 100 * n;
+    $("p-out").textContent = `${fmt(pct)}% of ${fmt(n)} = ${fmt(res)}`;
+    $("p-how").textContent = `How: ${fmt(n)} ÷ 100 × ${fmt(pct)} = ${fmt(res)}`;
+
+    // 2. Gain + CGT
+    const buy = num("g-buy"), gp = num("g-pct");
+    const gain = buy * gp / 100;
+    const exempt = $("g-exempt").checked ? 1270 : 0;
+    const taxable = Math.max(0, gain - exempt);
+    const tax = gain > 0 ? taxable * 0.33 : 0;
+    $("g-gain").textContent = eur(gain);
+    $("g-tax").textContent = eur(tax) + (gain > 0 && taxable === 0 ? " (covered by exemption)" : "");
+    $("g-keep").textContent = eur(gain - tax);
+    $("g-total").textContent = eur(buy + gain - tax);
+
+    // 3. Compound growth
+    const s = num("c-start"), r = num("c-rate"), y = num("c-yrs");
+    const end = s * Math.pow(1 + r / 100, y);
+    $("c-end").textContent = eur(end);
+    $("c-growth").textContent = s ? `${eur(end - s)} (${fmt((end / s - 1) * 100)}%)` : "—";
+    $("c-double").textContent = r > 0 ? `${fmt(Math.log(2) / Math.log(1 + r / 100))} years` : "never";
+  }
+
+  document.querySelectorAll("input").forEach(i => i.addEventListener("input", calc));
+  calc();
+</script>
+</body>
+</html>
