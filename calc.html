@@ -4,234 +4,127 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Share Calc</title>
-<meta name="claude:search" content="A share and percentage calculator for Irish investors. Work out a percentage of a number, the gain on a share after 33% capital gains tax with the yearly exemption, and how money grows over years at a chosen rate. Large live results sit beside the inputs, with a growth chart comparing your rate to a steady 7% a year. Also known as an investment return calculator, compound interest calculator or CGT calculator.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: calm, clear money tool for a reader who wants answers fast; short labels.
-   IDEA: a broker's ticket — inputs on one side, the answer printed large on the other.
-   PICTURE: the live results plus a growth chart of your rate against a steady 7%.
-   COLOUR and TYPE: ice ground, deep ink, one hot pink for the answer; Space Grotesk + Inter.
-   LAYOUT: three tickets stacked; inputs left, result right; stacks below 600px. */
-:root{color-scheme:light dark;
-  --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f3f8);
-  --card:light-dark(#ffffff,#0b3242);--line:light-dark(#b8d9e4,#1d4d60);
-  --muted:light-dark(#3d5b67,#9cc0cd);--hot:light-dark(#d4145f,#ff5a96);
-  --hotbg:light-dark(#fde7f0,#3a1430);--base:light-dark(#0b6e8a,#6fd0ea)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,Verdana,system-ui,sans-serif;letter-spacing:.01em;overflow-x:clip}
-.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
-h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
-h1{font-size:clamp(30px,4vw,44px)}
-h2{font-size:22px;margin-bottom:4px}
-.lede{color:var(--muted);margin:8px 0 0;max-width:60ch}
-.ticket{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(16px,3vw,32px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,28px);margin-top:20px}
-.hint{color:var(--muted);font-size:15px;margin:0 0 12px}
-label{display:block;font-size:15px;color:var(--muted);margin:12px 0 4px;font-weight:600}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
-.field{position:relative}
-.field span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-.field.pre input{padding-left:28px}
-.field.suf span{left:auto;right:12px}
-input[type=number]{width:100%;min-height:48px;font:600 18px Inter,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
-input:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-button{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);background:transparent;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
-button:hover{border-color:var(--hot)}
-button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}
-.check{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px;font-weight:600;cursor:pointer}
-.check input{width:22px;height:22px;accent-color:var(--hot)}
-.result{background:var(--hotbg);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;justify-content:center}
-.big{font:700 clamp(34px,6vw,56px)/1.05 "Space Grotesk",sans-serif;color:var(--hot);white-space:nowrap}
-.cap{font-size:15px;color:var(--muted);margin:0 0 4px}
-.lines{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px}
-.lines li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:6px}
-.lines b{white-space:nowrap;font-variant-numeric:tabular-nums}
-.note{font-size:14px;color:var(--muted);margin:12px 0 0}
-.fig{position:relative;min-height:220px;margin-top:14px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:8px}
-.key i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
-@media(max-width:600px){.ticket{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:no-preference){.big{transition:color .2s}}
+  :root {
+    --bg: #f7f6f2; --card: #ffffff; --ink: #1d1d1b; --muted: #5c5c57;
+    --line: #dcdad3; --accent: #1f6f5c; --accent-soft: #e3f1ec; --warn: #a14a1a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --card: #20201d; --ink: #f1efe8; --muted: #a8a69e;
+      --line: #3a3934; --accent: #5cc2a5; --accent-soft: #1d3530; --warn: #f0a070;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--ink);
+    font: 18px/1.5 Verdana, "Segoe UI", system-ui, sans-serif; letter-spacing: 0.01em;
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 12px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 14px; max-width: 520px;
+  }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin: 8px 0 4px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  input {
+    width: 100%; font: inherit; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  }
+  input:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .out {
+    margin-top: 12px; background: var(--accent-soft); border-radius: 8px; padding: 10px 12px;
+  }
+  .big { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+  .out p { margin: 2px 0; }
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+  .warn { color: var(--warn); font-weight: 700; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.9rem; }
+  .check input { width: auto; }
 </style>
 </head>
 <body>
-<main class="band">
-  <h1>Share Calc</h1>
-  <p class="lede">Type in any box. The answers update straight away. Irish tax rules, amounts in euro.</p>
+<h1>Share Calc 🇮🇪</h1>
 
-  <!-- 1. Percentage -->
-  <section class="ticket" aria-labelledby="t1">
-    <div>
-      <h2 id="t1">1. Percentage of a number</h2>
-      <p class="hint">What is X% of a number?</p>
-      <div class="row">
-        <div><label for="p-pct">Percent</label><div class="field suf"><input id="p-pct" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
-        <div><label for="p-num">Of number</label><div class="field"><input id="p-num" type="number" step="any" inputmode="decimal"></div></div>
-      </div>
-      <div class="chips" data-for="p-pct"><button>7%</button><button>10%</button><button>20%</button><button>33%</button></div>
-    </div>
-    <div class="result" aria-live="polite">
-      <p class="cap" id="p-cap"></p>
-      <div class="big" id="p-out"></div>
-      <ul class="lines">
-        <li>How <b id="p-how"></b></li>
-        <li>Number plus it <b id="p-plus"></b></li>
-        <li>Number minus it <b id="p-minus"></b></li>
-      </ul>
-    </div>
-  </section>
+<!-- 1. Percentage -->
+<section class="card">
+  <h2>1. Percentage of a number</h2>
+  <div class="row">
+    <div><label for="p-pct">Percent (%)</label><input id="p-pct" type="number" value="20" step="any"></div>
+    <div><label for="p-num">Of number</label><input id="p-num" type="number" value="8" step="any"></div>
+  </div>
+  <div class="out"><p><span class="big" id="p-out"></span></p><p id="p-how"></p></div>
+</section>
 
-  <!-- 2. Gain after CGT -->
-  <section class="ticket" aria-labelledby="t2">
-    <div>
-      <h2 id="t2">2. Share gain after Irish tax</h2>
-      <p class="hint">How much do you keep after 33% CGT?</p>
-      <div class="row">
-        <div><label for="g-buy">Amount invested</label><div class="field pre"><span>€</span><input id="g-buy" type="number" step="any" min="0" inputmode="decimal"></div></div>
-        <div><label for="g-pct">Gain</label><div class="field suf"><input id="g-pct" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
-      </div>
-      <div class="chips" data-for="g-pct"><button>7%</button><button>10%</button><button>20%</button></div>
-      <label class="check"><input id="g-ex" type="checkbox"> Use the €1,270 yearly exemption</label>
-    </div>
-    <div class="result" aria-live="polite">
-      <p class="cap">You keep</p>
-      <div class="big" id="g-keep"></div>
-      <ul class="lines">
-        <li>Gain before tax <b id="g-gain"></b></li>
-        <li>Tax at 33% <b id="g-tax"></b></li>
-        <li>Total value after tax <b id="g-total"></b></li>
-        <li>Real return after tax <b id="g-real"></b></li>
-      </ul>
-      <p class="note">One exemption per person per year, across all gains. Losses can reduce the gain. Dividends are taxed as income; EU/Irish ETFs use exit tax. Check revenue.ie.</p>
-    </div>
-  </section>
+<!-- 2. Share gain + Irish CGT -->
+<section class="card">
+  <h2>2. Share gain after Irish tax</h2>
+  <div class="row">
+    <div><label for="g-buy">Buy amount (€)</label><input id="g-buy" type="number" value="1000" step="any"></div>
+    <div><label for="g-pct">Gain (%)</label><input id="g-pct" type="number" value="7" step="any"></div>
+  </div>
+  <label class="check"><input id="g-exempt" type="checkbox" checked> Use €1,270 yearly CGT exemption</label>
+  <div class="out">
+    <p>Gain: <strong id="g-gain"></strong></p>
+    <p>CGT (33%): <strong id="g-tax"></strong></p>
+    <p>You keep: <span class="big" id="g-keep"></span></p>
+    <p>New value after tax: <strong id="g-total"></strong></p>
+  </div>
+  <p class="note">CGT is 33% on gains. €1,270 exemption is per person, per year. Dividends and ETFs are taxed differently. Check revenue.ie.</p>
+</section>
 
-  <!-- 3. Growth over years -->
-  <section class="ticket" aria-labelledby="t3">
-    <div>
-      <h2 id="t3">3. Growth over years</h2>
-      <p class="hint">How big does it get if it grows the same % every year?</p>
-      <div class="row">
-        <div><label for="c-start">Start</label><div class="field pre"><span>€</span><input id="c-start" type="number" step="any" min="0" inputmode="decimal"></div></div>
-        <div><label for="c-rate">Per year</label><div class="field suf"><input id="c-rate" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
-        <div><label for="c-yrs">Years</label><div class="field"><input id="c-yrs" type="number" step="1" min="1" max="60" inputmode="numeric"></div></div>
-      </div>
-      <div class="chips" data-for="c-rate"><button>2%</button><button>7%</button><button>10%</button><button>20%</button></div>
-      <div class="fig"><svg id="chart" role="img" aria-label="Growth chart"></svg></div>
-      <div class="key"><span><i style="background:var(--hot)"></i>Your rate</span><span><i style="background:var(--base)"></i>Steady 7%</span></div>
-    </div>
-    <div class="result" aria-live="polite">
-      <p class="cap" id="c-cap"></p>
-      <div class="big" id="c-end"></div>
-      <ul class="lines">
-        <li>Growth <b id="c-growth"></b></li>
-        <li>Doubles in about <b id="c-double"></b></li>
-        <li>Same money at 7% <b id="c-seven"></b></li>
-        <li>Difference vs 7% <b id="c-diff"></b></li>
-      </ul>
-      <p class="note">Before tax and fees. Real shares go up and down; past returns do not promise future returns.</p>
-    </div>
-  </section>
-</main>
+<!-- 3. Growth over years -->
+<section class="card">
+  <h2>3. Growth over years</h2>
+  <div class="row">
+    <div><label for="c-start">Start (€)</label><input id="c-start" type="number" value="8" step="any"></div>
+    <div><label for="c-rate">Rate per year (%)</label><input id="c-rate" type="number" value="7" step="any"></div>
+    <div><label for="c-yrs">Years</label><input id="c-yrs" type="number" value="10" step="1" min="0"></div>
+  </div>
+  <div class="out">
+    <p>End value: <span class="big" id="c-end"></span></p>
+    <p>Total growth: <strong id="c-growth"></strong></p>
+    <p>Doubles in about: <strong id="c-double"></strong></p>
+  </div>
+  <p class="note">Before tax and fees. Past returns do not promise future returns.</p>
+</section>
 
 <script>
-{
   const $ = id => document.getElementById(id);
-  const defaults = {"p-pct":20,"p-num":8,"g-buy":1000,"g-pct":7,"g-ex":true,"c-start":8,"c-rate":7,"c-yrs":10};
-  const KEY = "sharecalc-v1";
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-  for (const [id, v] of Object.entries(defaults)) {
-    const val = id in saved ? saved[id] : v;
-    if ($(id).type === "checkbox") $(id).checked = !!val; else $(id).value = val;
-  }
-
-  const num = id => { const n = parseFloat($(id).value); return isFinite(n) ? n : 0; };
-  const eur = n => (n < 0 ? "−€" : "€") + Math.abs(n).toLocaleString("en-IE", {minimumFractionDigits:2, maximumFractionDigits:2});
-  const fmt = n => n.toLocaleString("en-IE", {maximumFractionDigits:4});
-  const pc = n => fmt(n) + "%";
-
-  function save() {
-    const s = {};
-    for (const id of Object.keys(defaults)) s[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value;
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
-  }
-
-  function chips() {
-    document.querySelectorAll(".chips").forEach(c => {
-      const v = num(c.dataset.for);
-      c.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", parseFloat(b.textContent) === v));
-    });
-  }
-
-  function draw() {
-    const s = $("chart"), W = s.clientWidth, H = s.clientHeight;
-    if (!W || !H) return;
-    const start = num("c-start"), r = num("c-rate") / 100, y = Math.max(1, Math.min(60, Math.round(num("c-yrs"))));
-    const pts = k => Array.from({length: y + 1}, (_, i) => start * Math.pow(1 + k, i));
-    const a = pts(r), b = pts(0.07);
-    const max = Math.max(...a, ...b, 1e-9), min = Math.min(...a, ...b, 0);
-    const L = W < 280 ? 8 : 52, R = 8, T = 10, B = 26;
-    const x = i => L + (W - L - R) * i / y;
-    const yy = v => T + (H - T - B) * (1 - (v - min) / (max - min || 1));
-    const path = arr => arr.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + yy(v).toFixed(1)).join("");
-    let g = "";
-    for (let k = 0; k <= 3; k++) {
-      const v = min + (max - min) * k / 3, py = yy(v).toFixed(1);
-      g += `<line x1="${L}" x2="${W - R}" y1="${py}" y2="${py}" stroke="var(--line)"/>`;
-      if (W >= 280) g += `<text x="${L - 6}" y="${py}" dy="4" text-anchor="end" font-size="12" fill="var(--muted)">€${Math.round(v).toLocaleString("en-IE")}</text>`;
-    }
-    g += `<text x="${L}" y="${H - 6}" font-size="12" fill="var(--muted)">Year 0</text>`;
-    g += `<text x="${W - R}" y="${H - 6}" font-size="12" text-anchor="end" fill="var(--muted)">Year ${y}</text>`;
-    g += `<path d="${path(b)}" fill="none" stroke="var(--base)" stroke-width="3" stroke-dasharray="6 5"/>`;
-    g += `<path d="${path(a)}" fill="none" stroke="var(--hot)" stroke-width="4" stroke-linecap="round"/>`;
-    g += `<circle cx="${x(y)}" cy="${yy(a[y])}" r="5" fill="var(--hot)"/>`;
-    s.innerHTML = g;
-  }
+  const num = id => parseFloat($(id).value) || 0;
+  const eur = n => "€" + n.toLocaleString("en-IE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = n => n.toLocaleString("en-IE", { maximumFractionDigits: 4 });
 
   function calc() {
     // 1. Percentage
-    const p = num("p-pct"), n = num("p-num"), res = p / 100 * n;
-    $("p-cap").textContent = `${pc(p)} of ${fmt(n)} is`;
-    $("p-out").textContent = fmt(res);
-    $("p-how").textContent = `${fmt(n)} ÷ 100 × ${fmt(p)}`;
-    $("p-plus").textContent = fmt(n + res);
-    $("p-minus").textContent = fmt(n - res);
+    const pct = num("p-pct"), n = num("p-num");
+    const res = pct / 100 * n;
+    $("p-out").textContent = `${fmt(pct)}% of ${fmt(n)} = ${fmt(res)}`;
+    $("p-how").textContent = `How: ${fmt(n)} ÷ 100 × ${fmt(pct)} = ${fmt(res)}`;
 
-    // 2. Gain after CGT
-    const buy = num("g-buy"), gp = num("g-pct"), gain = buy * gp / 100;
-    const ex = $("g-ex").checked ? 1270 : 0;
-    const tax = gain > 0 ? Math.max(0, gain - ex) * 0.33 : 0;
-    const keep = gain - tax;
+    // 2. Gain + CGT
+    const buy = num("g-buy"), gp = num("g-pct");
+    const gain = buy * gp / 100;
+    const exempt = $("g-exempt").checked ? 1270 : 0;
+    const taxable = Math.max(0, gain - exempt);
+    const tax = gain > 0 ? taxable * 0.33 : 0;
     $("g-gain").textContent = eur(gain);
-    $("g-tax").textContent = gain > 0 && tax === 0 ? "€0.00 (exempt)" : eur(tax);
-    $("g-keep").textContent = eur(keep);
-    $("g-total").textContent = eur(buy + keep);
-    $("g-real").textContent = buy ? pc(Math.round(keep / buy * 10000) / 100) : "—";
+    $("g-tax").textContent = eur(tax) + (gain > 0 && taxable === 0 ? " (covered by exemption)" : "");
+    $("g-keep").textContent = eur(gain - tax);
+    $("g-total").textContent = eur(buy + gain - tax);
 
-    // 3. Growth
-    const s = num("c-start"), r = num("c-rate"), y = Math.max(1, Math.min(60, Math.round(num("c-yrs"))));
-    const end = s * Math.pow(1 + r / 100, y), seven = s * Math.pow(1.07, y);
-    $("c-cap").textContent = `${eur(s)} at ${pc(r)} for ${y} year${y === 1 ? "" : "s"} becomes`;
+    // 3. Compound growth
+    const s = num("c-start"), r = num("c-rate"), y = num("c-yrs");
+    const end = s * Math.pow(1 + r / 100, y);
     $("c-end").textContent = eur(end);
-    $("c-growth").textContent = s ? `${eur(end - s)} (+${fmt(Math.round((end / s - 1) * 1000) / 10)}%)` : "—";
-    $("c-double").textContent = r > 0 ? `${fmt(Math.round(Math.log(2) / Math.log(1 + r / 100) * 10) / 10)} years` : "never";
-    $("c-seven").textContent = eur(seven);
-    $("c-diff").textContent = (end - seven >= 0 ? "+" : "") + eur(end - seven);
-
-    chips(); draw(); save();
+    $("c-growth").textContent = s ? `${eur(end - s)} (${fmt((end / s - 1) * 100)}%)` : "—";
+    $("c-double").textContent = r > 0 ? `${fmt(Math.log(2) / Math.log(1 + r / 100))} years` : "never";
   }
 
   document.querySelectorAll("input").forEach(i => i.addEventListener("input", calc));
-  document.querySelectorAll(".chips button").forEach(b => b.addEventListener("click", () => {
-    $(b.parentElement.dataset.for).value = parseFloat(b.textContent); calc();
-  }));
-  const ro = new ResizeObserver(draw); ro.observe($("chart"));
   calc();
-}
 </script>
 </body>
 </html>
