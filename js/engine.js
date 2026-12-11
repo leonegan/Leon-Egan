@@ -67,6 +67,13 @@
     balanced: { att: 1, def: 1, label: 'Balanced' },
     attacking: { att: 1.14, def: 0.88, label: 'Attacking' }
   };
+  // Touchline shouts: small, short-term nudges
+  const SHOUTS = {
+    press: { att: 1.02, def: 1.03, mid: 1.05, tire: 0.12, label: 'Press higher' },
+    wide: { att: 1.04, def: 1, mid: 0.98, tire: 0.03, label: 'Get it wide' },
+    direct: { att: 1.05, def: 0.98, mid: 0.95, tire: 0.03, label: 'Go direct' },
+    calm: { att: 0.97, def: 1.03, mid: 1.04, tire: 0, label: 'Calm it down' }
+  };
   const TRAINING_FOCUS = {
     balanced: { label: 'Balanced', attrs: ATTRS, rate: 0.09 },
     attacking: { label: 'Attacking', attrs: ['shooting', 'pace'], rate: 0.26 },
@@ -346,7 +353,8 @@
     const def = avg(groups.DEF) * (0.85 + 0.04 * n('DEF')) * 0.8 + gk * 0.2;
     const m = MENTALITY[side.mentality];
     const h = home ? 1.04 : 1;
-    return { att: att * m.att * pen * h, def: def * m.def * pen * h, mid: mid * pen * h, gk };
+    const sh = SHOUTS[side.shout] || { att: 1, def: 1, mid: 1 };
+    return { att: att * m.att * sh.att * pen * h, def: def * m.def * sh.def * pen * h, mid: mid * sh.mid * pen * h, gk };
   }
 
   // Club strength for analysis (no match context)
@@ -428,7 +436,8 @@
     // fatigue
     m.sides.forEach((s) => s.xi.forEach((id) => {
       const p = state.players[id];
-      s.mf[id] = Math.max(10, s.mf[id] - (0.2 + 0.25 * (1 - p.a.stamina / 100)));
+      const extra = SHOUTS[s.shout] ? SHOUTS[s.shout].tire : 0;
+      s.mf[id] = Math.max(10, s.mf[id] - (0.2 + extra + 0.25 * (1 - p.a.stamina / 100)));
     }));
     // chance
     if (Math.random() < 0.092) {
@@ -524,6 +533,9 @@
   function E_FORMATIONS_OK(f) { return !!FORMATIONS[f]; }
   function setMentality(m, si, mentality) {
     if (MENTALITY[mentality]) m.sides[si].mentality = mentality;
+  }
+  function setShout(m, si, shout) {
+    m.sides[si].shout = SHOUTS[shout] ? shout : null;
   }
 
   // Apply a finished match to the saved game
@@ -919,7 +931,7 @@
     msg, rnd, pick, clamp, weighted, round5k, makePlayer, addToClub, removeFromClub, fillSquad, makeFixtures, teamRatings,
     newGame, ovr, valueOf, wageOf, avgRating, squadOf, canPlay, startMoney, boardTarget, targetText, ordinal,
     topUp, pickBench, autoPick, xiCounts, clubProfile, leagueOf: (s, c) => leagueOf(s, c),
-    userFixture, startUserMatch, stepMatch, runMatch, makeSub, setMentality, setFormation, finishRound, quickRound,
+    userFixture, startUserMatch, stepMatch, runMatch, makeSub, setMentality, setFormation, setShout, SHOUTS, finishRound, quickRound,
     leagueTable, totalRounds, newSeason,
     askingPrice, isKeyPlayer, wantsToJoin, bid, findBuyer, sell, acceptOffer, rejectOffer, release
   };

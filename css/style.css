@@ -303,3 +303,7 @@ button:active:not(:disabled) { transform: scale(.97); }
   body, .panel { background: #fff; color: #000; }
   .shell { display: block; }
 }
+
+/* 2D match canvas */
+.m2d{border-radius:10px;overflow:hidden;background:#0b1118;border:1px solid var(--line,#22303e)}
+.m2d canvas{display:block;width:100%}

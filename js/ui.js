@@ -703,46 +703,42 @@
         <div class="team away"><span class="nm">${esc(A.name)}</span>${crest(A, 'lg')}</div></div>
       <div class="match-body">
         <div class="panel"><h3>Match stats</h3><div id="lm-stats"></div><h3 style="margin-top:12px">Ratings</h3><div id="lm-ratings"></div></div>
-        <div><div class="mpitch" id="lm-pitch"><div class="half"></div><div class="circ"></div><div class="pa l"></div><div class="pa r"></div><div class="goal l"></div><div class="goal r"></div><div class="ball" id="lm-ball" style="left:50%;top:50%"></div></div>
+        <div><div class="m2d"><canvas id="lm-canvas"></canvas></div>
+          <div class="controls"><div class="seg" id="lm-mode">${[['key', 'Key'], ['extended', 'Extended'], ['full', 'Full']].map(([k, l]) => `<button data-act="lmmode" data-k="${k}" class="${k === 'extended' ? 'on' : ''}">${l}</button>`).join('')}</div><button class="btn" data-act="lmreplay">↺ Replay</button></div>
           <div class="controls"><button class="btn" data-act="lmpause" id="lm-pause">⏸ Pause</button>
             <div class="seg">${[1, 2, 4].map((s) => `<button class="${LM.speed === s ? 'on' : ''}" data-act="lmspeed" data-s="${s}">${s}x</button>`).join('')}</div>
             <button class="btn" data-act="lmskip">⏭ Skip to full time</button></div>
           <div class="panel"><div class="spread"><h3>Touchline</h3><small id="lm-subsleft"></small></div>
             <div class="row" style="margin-top:8px"><span>Mentality:</span><div class="seg" id="lm-ment">${Object.entries(E.MENTALITY).map(([k, mm]) => `<button data-act="lmment" data-m="${k}" class="${m.sides[si].mentality === k ? 'on' : ''}">${mm.label}</button>`).join('')}</div></div>
             <div class="row" style="margin-top:10px"><span>Formation:</span><div class="seg" id="lm-form">${Object.keys(E.FORMATIONS).map((k) => `<button data-act="lmform" data-f="${k}" class="${m.sides[si].formation === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
+            <div class="row" style="margin-top:10px"><span>Shout:</span><div class="seg" id="lm-shout">${Object.entries(E.SHOUTS).map(([k, sh]) => `<button data-act="lmshout" data-k="${k}">${sh.label}</button>`).join('')}</div></div>
             <div class="row" style="margin-top:10px" id="lm-subs"></div>
             <div id="lm-talk"></div></div>
         </div>
         <div class="panel"><h3>Commentary</h3><ul class="comm" id="lm-comm"><li class="info"><span class="m">0'</span>Kick-off! ${esc(H.name)} v ${esc(A.name)}.</li></ul></div>
       </div>`;
     document.body.appendChild(div);
-    renderSubs(); drawDots(); updateStats();
-    tick();
+    LM.view = M2D.create(document.getElementById('lm-canvas'), S, m, {});
+    LM.view.setSpeed(LM.speed);
+    window.__m2d = LM.view;
+    renderSubs(); updateStats();
+    LM.timer = setTimeout(tick, 600);
   }
-  const SPEEDS = { 1: 650, 2: 300, 4: 110 };
+  const SPEEDS = { 1: 1500, 2: 800, 4: 300 };
   function tick() {
     if (!LM || LM.paused || LM.finished) return;
     const m = LM.m;
     const evs = E.stepMatch(S, m);
-    // who had the ball this minute
-    const side = m.poss[0] > LM.lastPoss[0] ? 0 : 1;
-    LM.lastPoss = m.poss.slice();
-    let bx = side === 0 ? 45 + Math.random() * 35 : 20 + Math.random() * 35, by = 15 + Math.random() * 70;
     for (const e of evs) {
-      const atk = e.side;
-      if (['goal', 'save', 'miss'].includes(e.type)) { bx = atk === 0 ? 89 + Math.random() * 5 : 6 + Math.random() * 5; by = 35 + Math.random() * 30; }
-      if (e.type === 'goal') { bx = atk === 0 ? 99 : 1; by = 50; flash(S.clubs[m.sides[atk].cid].name); }
       addComm(e);
       if (e.type === 'injury' && e.side === LM.si) toast('Injury! Consider a substitution.');
     }
-    LM.ball = { x: bx, y: by };
-    const sp = SPEEDS[LM.speed];
-    document.querySelectorAll('#lm-pitch .dot, #lm-ball').forEach((d) => { d.style.transitionDuration = Math.min(600, sp * 0.9) + 'ms'; });
-    drawDots(); updateStats();
+    LM.view.onMinute(evs);
+    updateStats();
     if (evs.some((e) => e.type === 'sub' || e.type === 'red')) renderSubs();
     if (m.min === 45 && !LM.htDone) { LM.htDone = true; halfTime(); return; }
     if (m.done) return fullTime();
-    LM.timer = setTimeout(tick, sp);
+    LM.timer = setTimeout(tick, LM.view.minuteDelay(evs, LM.speed));
   }
   function addComm(e) {
     const li = document.createElement('li');
@@ -753,38 +749,6 @@
     if (ul) ul.prepend(li);
   }
   function info(text) { addComm({ min: LM.m.min, type: 'info', side: -1, text }); }
-  function flash(name) {
-    const d = document.createElement('div'); d.className = 'goalflash'; d.textContent = 'GOAL! ' + name;
-    const pitch = document.getElementById('lm-pitch'); if (!pitch) return;
-    pitch.appendChild(d); setTimeout(() => d.remove(), 1700);
-  }
-  function drawDots() {
-    const pitch = document.getElementById('lm-pitch');
-    if (!pitch) return;
-    const m = LM.m;
-    const seen = new Set();
-    m.sides.forEach((side, si) => {
-      const groups = { GK: [], DEF: [], MID: [], FWD: [] };
-      side.xi.forEach((id) => groups[P(id).pos].push(id));
-      const base = { GK: 5, DEF: 22, MID: 40, FWD: 56 };
-      for (const pos of E.POSITIONS) {
-        const ids = groups[pos];
-        ids.forEach((id, i) => {
-          let x = base[pos] + (LM.ball.x - 50) * (pos === 'GK' ? 0.08 : 0.35) * (si === 0 ? 1 : 1);
-          if (si === 1) x = 100 - base[pos] + (LM.ball.x - 50) * (pos === 'GK' ? 0.08 : 0.35);
-          let y = (i + 1) / (ids.length + 1) * 100 + (LM.ball.y - 50) * 0.15;
-          x += Math.random() * 4 - 2; y += Math.random() * 4 - 2;
-          x = Math.max(2, Math.min(98, x)); y = Math.max(4, Math.min(96, y));
-          let d = pitch.querySelector(`[data-pid="${id}"]`);
-          if (!d) { d = document.createElement('div'); d.className = 'dot'; d.dataset.pid = id; d.style.background = LM.cols[si]; d.title = P(id).name; pitch.appendChild(d); }
-          d.style.left = x + '%'; d.style.top = y + '%';
-          seen.add(String(id));
-        });
-      }
-    });
-    pitch.querySelectorAll('.dot').forEach((d) => { if (!seen.has(d.dataset.pid)) d.remove(); });
-    const b = document.getElementById('lm-ball'); b.style.left = LM.ball.x + '%'; b.style.top = LM.ball.y + '%';
-  }
   function updateStats() {
     const m = LM.m;
     document.getElementById('lm-score').textContent = `${m.score[0]} - ${m.score[1]}`;
@@ -924,13 +888,16 @@
     totactics() { closeModal(); UI.view = 'tactics'; render(); },
     live: startLive,
     quick() { closeModal(); const m = E.startUserMatch(S); E.runMatch(S, m); const out = E.finishRound(S, m); save(); render(); showFullTime(out); },
-    ftdone() { closeModal(); const el = document.getElementById('match'); if (el) el.remove(); LM = null; UI.view = 'home'; render(); },
-    lmpause() { LM.paused = !LM.paused; document.getElementById('lm-pause').textContent = LM.paused ? '▶ Resume' : '⏸ Pause'; if (!LM.paused && !document.getElementById('lm-talk').innerHTML) tick(); else clearTimeout(LM.timer); },
-    lmspeed(d) { LM.speed = +d.s; document.querySelectorAll('[data-act="lmspeed"]').forEach((b) => b.classList.toggle('on', b.dataset.s === d.s)); },
-    lmskip() { clearTimeout(LM.timer); LM.paused = false; document.getElementById('lm-talk').innerHTML = ''; while (!LM.m.done) { const evs = E.stepMatch(S, LM.m); evs.forEach(addComm); } updateStats(); fullTime(); },
+    ftdone() { closeModal(); if (LM && LM.view) LM.view.destroy(); const el = document.getElementById('match'); if (el) el.remove(); LM = null; UI.view = 'home'; render(); },
+    lmpause() { LM.paused = !LM.paused; LM.view.pause(LM.paused); document.getElementById('lm-pause').textContent = LM.paused ? '▶ Resume' : '⏸ Pause'; if (!LM.paused && !document.getElementById('lm-talk').innerHTML) tick(); else clearTimeout(LM.timer); },
+    lmspeed(d) { LM.speed = +d.s; LM.view.setSpeed(LM.speed); document.querySelectorAll('[data-act="lmspeed"]').forEach((b) => b.classList.toggle('on', b.dataset.s === d.s)); },
+    lmskip() { clearTimeout(LM.timer); LM.view.pause(true); LM.paused = false; document.getElementById('lm-talk').innerHTML = ''; while (!LM.m.done) { const evs = E.stepMatch(S, LM.m); evs.forEach(addComm); } updateStats(); fullTime(); },
+    lmmode(d) { LM.view.setMode(d.k); document.querySelectorAll('#lm-mode button').forEach((b) => b.classList.toggle('on', b.dataset.k === d.k)); },
+    lmreplay() { LM.view.replay(); },
+    lmshout(d) { const cur = LM.m.sides[LM.si].shout === d.k ? null : d.k; E.setShout(LM.m, LM.si, cur); document.querySelectorAll('#lm-shout button').forEach((b) => b.classList.toggle('on', b.dataset.k === cur)); info(cur ? `Shout: ${E.SHOUTS[cur].label}!` : 'Shout cleared.'); },
     lmment(d) { E.setMentality(LM.m, LM.si, d.m); document.querySelectorAll('#lm-ment button').forEach((b) => b.classList.toggle('on', b.dataset.m === d.m)); info(`Mentality changed to ${E.MENTALITY[d.m].label}.`); },
     lmform(d) { E.setFormation(LM.m, LM.si, d.f); document.querySelectorAll('#lm-form button').forEach((b) => b.classList.toggle('on', b.dataset.f === d.f)); info(`Formation changed to ${d.f}.`); },
-    lmsub() { const out = +document.getElementById('lm-out').value, inn = +document.getElementById('lm-in').value; if (E.makeSub(S, LM.m, LM.si, out, inn)) { addComm(LM.m.events[LM.m.events.length - 1]); renderSubs(); drawDots(); updateStats(); } },
+    lmsub() { const out = +document.getElementById('lm-out').value, inn = +document.getElementById('lm-in').value; if (E.makeSub(S, LM.m, LM.si, out, inn)) { addComm(LM.m.events[LM.m.events.length - 1]); LM.view.sync(); renderSubs(); updateStats(); } },
     talk(d) { teamTalk(d.k); }
   };
 
