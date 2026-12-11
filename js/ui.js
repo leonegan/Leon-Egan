@@ -163,7 +163,7 @@
     app.innerHTML = `<div class="shell">
       <aside class="side">
         <div class="side-club">${crest(c, 'lg')}<div><b>${esc(c.name)}</b><small>${lgOf(c).flag} ${esc(lgOf(c).name)}</small></div></div>
-        <nav>${NAV.map(([k, l]) => `<button class="nav ${UI.view === k ? 'on' : ''}" data-act="view" data-v="${k}"><span class="ic">${icon(k)}</span>${l}${k === 'inbox' && unread ? `<span class="badge">${unread}</span>` : ''}</button>`).join('')}</nav>
+        <nav>${NAV.map(([k, l]) => `<button class="nav ${UI.view === k ? 'on' : ''}" data-act="view" data-v="${k}" aria-label="${l}"${UI.view === k ? ' aria-current="page"' : ''}><span class="ic">${icon(k)}</span>${l}${k === 'inbox' && unread ? `<span class="badge">${unread}</span>` : ''}</button>`).join('')}</nav>
         <div class="side-foot"><small>${esc(S.manager)}</small><button class="link" data-act="menu">Main menu</button></div>
       </aside>
       <div class="mainwrap">
@@ -501,6 +501,7 @@
     const u = me();
     let list = Object.values(S.players).filter((p) => p.club !== u.id);
     if (f.short) list = list.filter((p) => S.shortlist.includes(p.id));
+    if (f.exp) list = list.filter((p) => p.club != null && p.contract <= 1);
     if (f.pos !== 'ALL') list = list.filter((p) => p.pos === f.pos);
     if (f.league === 'FREE') list = list.filter((p) => p.club == null);
     else if (f.league !== 'ALL') list = list.filter((p) => p.club != null && S.clubs[p.club].league === f.league);
@@ -529,6 +530,7 @@
           <select data-mk="price">${[0, 250000, 500000, 1000000, 2000000, 5000000].map((a) => `<option value="${a}" ${f.price === a ? 'selected' : ''}>${a ? 'Price ≤ ' + eur(a) : 'Any price'}</option>`).join('')}</select>
           <select data-mk="sort">${[['ovr', 'Best ability'], ['pot', 'Best potential'], ['age', 'Youngest'], ['value', 'Cheapest']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
           <label><input type="checkbox" data-mk="short" ${f.short ? 'checked' : ''}> Shortlist (${S.shortlist.length})</label>
+          <label title="Players whose contracts end this season. Cheaper now, free next summer."><input type="checkbox" data-mk="exp" ${f.exp ? 'checked' : ''}> Contract hunter (${E.expiringContracts(S, { limit: 9999 }).length})</label>
         </div>
         <small>${total} players found${total > 80 ? ' · showing top 80' : ''}</small>
         <div class="tw"><table class="t"><thead><tr><th></th><th>Pos</th><th>Name</th><th class="num">Age</th><th>Club</th><th class="num">Ability</th><th>Potential</th><th class="num">Value</th><th class="num">Asking</th><th class="num">Wage</th><th></th></tr></thead><tbody>
@@ -565,7 +567,11 @@
     const w = logs.filter((l) => l.gf > l.ga).length, d = logs.filter((l) => l.gf === l.ga).length, lo = logs.length - w - d;
     const squad = E.squadOf(S, c);
     const depth = E.POSITIONS.map((pos) => { const ps = squad.filter((p) => p.pos === pos).sort((a, b) => ovr(b) - ovr(a)); return { pos, n: ps.length, best: ps[0] ? ovr(ps[0]) : 0, avg: ps.length ? Math.round(ps.reduce((s, p) => s + ovr(p), 0) / ps.length) : 0 }; });
-    return `<div class="grid g4" style="margin-bottom:14px">
+    const story = E.seasonStory(S), needs = E.squadNeeds(S);
+    const tools = `<div class="grid g2" style="margin-bottom:14px">
+      <div class="panel story"><h3>Season story</h3>${story.lines.length ? story.lines.map((l) => `<p>${esc(l)}</p>`).join('') : '<p class="muted">Play a match to start the story.</p>'}</div>
+      <div class="panel planner"><h3>Squad planner</h3>${needs.length ? needs.slice(0, 8).map((n) => `<div class="need-row ${n.kind}"${n.pid != null ? ` data-act="player" data-id="${n.pid}" style="cursor:pointer"` : ''}>${posB(n.pos)} ${esc(n.text)}</div>`).join('') : '<p class="muted">No gaps. Squad looks balanced.</p>'}</div></div>`;
+    return tools + `<div class="grid g4" style="margin-bottom:14px">
         <div class="stat"><small>Record</small><b>${w}W ${d}D ${lo}L</b></div>
         <div class="stat"><small>Goals for / against</small><b>${sum('gf')} / ${sum('ga')}</b></div>
         <div class="stat"><small>xG for / against</small><b>${sum('xg').toFixed(1)} / ${sum('xgA').toFixed(1)}</b></div>
@@ -714,7 +720,7 @@
         <div class="team away"><span class="nm">${esc(A.name)}</span>${crest(A, 'lg')}</div></div>
       <div class="match-body">
         <div class="panel"><h3>Match stats</h3><div id="lm-stats"></div><h3 style="margin-top:12px">Ratings</h3><div id="lm-ratings"></div></div>
-        <div><div class="m2d"><canvas id="lm-canvas"></canvas></div>
+        <div><div class="m2d"><canvas id="lm-canvas" role="img" aria-label="Live match pitch view"></canvas></div>
           <div class="controls"><div class="seg" id="lm-mode">${[['key', 'Key'], ['extended', 'Extended'], ['full', 'Full']].map(([k, l]) => `<button data-act="lmmode" data-k="${k}" class="${k === 'extended' ? 'on' : ''}">${l}</button>`).join('')}</div><button class="btn" data-act="lmreplay">↺ Replay</button></div>
           <div class="controls"><button class="btn" data-act="lmpause" id="lm-pause">⏸ Pause</button>
             <div class="seg">${[1, 2, 4].map((s) => `<button class="${LM.speed === s ? 'on' : ''}" data-act="lmspeed" data-s="${s}">${s}x</button>`).join('')}</div>
@@ -726,7 +732,7 @@
             <div class="row" style="margin-top:10px" id="lm-subs"></div>
             <div id="lm-talk"></div></div>
         </div>
-        <div class="panel"><h3>Commentary</h3><ul class="comm" id="lm-comm"><li class="info"><span class="m">0'</span>Kick-off! ${esc(H.name)} v ${esc(A.name)}.</li></ul></div>
+        <div class="panel"><h3>Commentary</h3><ul class="comm" id="lm-comm" aria-live="polite"><li class="info"><span class="m">0'</span>Kick-off! ${esc(H.name)} v ${esc(A.name)}.</li></ul></div>
       </div>`;
     document.body.appendChild(div);
     LM.view = M2D.create(document.getElementById('lm-canvas'), S, m, {});
@@ -941,7 +947,7 @@
     if (t.dataset.act === 'pfocus') { const p = P(+t.dataset.id); p.focus = t.value || null; save(); toast(p.focus ? `${p.name} now trains ${E.ATTR_LABEL[p.focus]}.` : `${p.name} follows the team plan.`); return; }
     if (t.dataset.mk) {
       const k = t.dataset.mk;
-      UI.mk[k] = k === 'short' ? t.checked : ['age', 'min', 'price'].includes(k) ? +t.value : t.value;
+      UI.mk[k] = k === 'short' || k === 'exp' ? t.checked : ['age', 'min', 'price'].includes(k) ? +t.value : t.value;
       render();
     }
   });

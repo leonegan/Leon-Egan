@@ -331,3 +331,6 @@ button:active:not(:disabled) { transform: scale(.97); }
 .stadium .kits div { text-align: center; }
 .stadium .kits svg { width: 46px; height: 46px; display: block; }
 .journo b { color: var(--text, #e8eef5); }
+.need-row { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.06); display: flex; gap: 8px; align-items: center; }
+.need-row.thin, .need-row.contract { color: var(--warn, #e8c04a); }
+.story p { margin: 6px 0; }

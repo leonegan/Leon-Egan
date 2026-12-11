@@ -927,7 +927,7 @@
   }
 
   const api = {
-    LEAGUES, POSITIONS, ATTRS, ATTR_LABEL, FORMATIONS, MENTALITY, TRAINING_FOCUS, INTENSITY, BENCH, MIN_SQUAD, MAX_SQUAD,
+    LEAGUES, POSITIONS, ATTRS, ATTR_LABEL, FORMATIONS, MENTALITY, TRAINING_FOCUS, INTENSITY, BENCH, SQUAD_SHAPE, MIN_SQUAD, MAX_SQUAD,
     msg, rnd, pick, clamp, weighted, round5k, makePlayer, addToClub, removeFromClub, fillSquad, makeFixtures, teamRatings,
     newGame, ovr, valueOf, wageOf, avgRating, squadOf, canPlay, startMoney, boardTarget, targetText, ordinal,
     topUp, pickBench, autoPick, xiCounts, clubProfile, leagueOf: (s, c) => leagueOf(s, c),

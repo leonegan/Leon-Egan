@@ -36,6 +36,15 @@ module.exports = async function (b, t, newCareer) {
     const txt = await page.textContent('.stadium');
     ok(/Capacity/.test(txt), 'no capacity');
   });
+  await t('analysis shows season story and squad planner; market has contract hunter', async () => {
+    await page.click('[data-act="view"][data-v="analysis"]');
+    ok(await page.$('.story'), 'no story'); ok(await page.$('.planner'), 'no planner');
+    await page.click('[data-act="view"][data-v="transfers"]');
+    await page.check('[data-mk="exp"]');
+    await page.waitForTimeout(200);
+    ok(await page.evaluate(() => [...document.querySelectorAll('[data-mk="exp"]')].length === 1), 'no hunter');
+    ok(await page.$('.nav[aria-label]'), 'no aria labels');
+  });
   await t('press modal names the journalist', async () => {
     await page.click('.continue');
     await page.waitForSelector('.press-q', { timeout: 5000 });
