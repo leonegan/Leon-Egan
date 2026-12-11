@@ -41,6 +41,10 @@
   let toastT = null;
   function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
   function openModal(html, wide) { modalRoot.innerHTML = `<div class="modal ${wide ? 'wide' : ''}">${html}</div>`; modalRoot.hidden = false; }
+  function ask(text, yes, fn) {
+    UI.pending = fn;
+    openModal(`<div class="modal-head"><h2>Are you sure?</h2><button class="x" data-act="close">×</button></div><p>${esc(text)}</p><div class="row"><button class="btn primary" data-act="askyes">${esc(yes)}</button><button class="btn" data-act="close">Cancel</button></div>`);
+  }
   function closeModal() { modalRoot.hidden = true; modalRoot.innerHTML = ''; }
   function status(p) {
     const out = [];
@@ -795,14 +799,12 @@
     startlg(d) { UI.startLg = d.lg; renderStart(); },
     newgame(d) {
       const name = (document.getElementById('mgr').value || '').trim() || 'The Gaffer';
-      const saved = loadSave();
-      if (saved && !confirm('Start a new career? Your saved game will be replaced.')) return;
-      S = E.newGame(name, d.lg, +d.i);
-      UI.view = 'home'; UI.inboxSel = null; UI.comp = null;
-      commit();
+      const go = () => { S = E.newGame(name, d.lg, +d.i); UI.view = 'home'; UI.inboxSel = null; UI.comp = null; closeModal(); commit(); };
+      if (loadSave()) ask('Start a new career? Your saved game will be replaced.', 'Start new career', go); else go();
     },
     menu() { save(); S = null; renderStart(); },
-    reset() { if (confirm('Delete your saved career? This cannot be undone.')) { localStorage.removeItem(KEY); S = null; renderStart(); } },
+    reset() { ask('Delete your saved career? This cannot be undone.', 'Delete save', () => { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } S = null; closeModal(); renderStart(); }); },
+    askyes() { const f = UI.pending; UI.pending = null; if (f) f(); },
     view(d) { UI.view = d.v; closeModal(); render(); window.scrollTo(0, 0); },
     continue: doContinue,
     close: closeModal,
@@ -823,7 +825,7 @@
     mentality(d) { S.tactics.mentality = d.m; commit(); },
     autopick() { E.autoPick(S); toast('Best available team picked.'); commit(); },
     clearxi() { S.tactics.xi = []; S.tactics.bench = []; commit(); },
-    renew(d) { const p = P(+d.id); if (confirm(`Offer ${p.name} a 3-year deal at ${eur(E.renewDemand(p))}/week?`)) { E.renew(S, p.id, 3); toast('Contract signed.'); closeModal(); commit(); } },
+    renew(d) { const p = P(+d.id); ask(`Offer ${p.name} a 3-year deal at ${eur(E.renewDemand(p))} a week?`, 'Offer deal', () => { E.renew(S, p.id, 3); toast('Contract signed.'); closeModal(); commit(); }); },
     listtoggle(d) { const p = P(+d.id); p.listed = !p.listed; p.morale = Math.max(20, p.morale - (p.listed ? 6 : 0)); toast(p.listed ? 'Transfer listed. Bids may arrive in the window.' : 'Removed from the list.'); closeModal(); commit(); },
     findbuyer(d) {
       const o = E.findBuyer(S, +d.id); const p = P(+d.id);
@@ -834,7 +836,7 @@
         <div class="row"><button class="btn primary" data-act="dosell" data-id="${p.id}" data-c="${o.cid}" data-fee="${o.fee}">Accept</button><button class="btn" data-act="close">Reject</button></div>`);
     },
     dosell(d) { if (E.sell(S, +d.id, +d.c, +d.fee)) toast('Player sold.'); else toast('Sale failed.'); closeModal(); commit(); },
-    release(d) { const p = P(+d.id); if (confirm(`Release ${p.name}? You pay ${eur(p.wage * 4)}.`)) { if (E.release(S, p.id)) toast('Player released.'); else toast(`You need more than ${E.MIN_SQUAD} players.`); closeModal(); commit(); } },
+    release(d) { const p = P(+d.id); ask(`Release ${p.name}? You pay ${eur(p.wage * 4)}.`, 'Release', () => { if (E.release(S, p.id)) toast('Player released.'); else toast(`You need more than ${E.MIN_SQUAD} players.`); closeModal(); commit(); }); },
     pfocus() { },
     shortlist(d) { const id = +d.id; S.shortlist = S.shortlist.includes(id) ? S.shortlist.filter((x) => x !== id) : S.shortlist.concat(id); save(); showPlayer(id); if (UI.view === 'transfers') render(); },
     bidopen(d) { showBid(+d.id); },
