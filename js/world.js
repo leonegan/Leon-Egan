@@ -53,6 +53,7 @@
     });
     const u = state.clubs[state.userClub];
     u.manager = state.manager;
+    if (E.ensurePeople) E.ensurePeople(state);
   }
 
   function init(state) {
