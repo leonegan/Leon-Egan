@@ -39,7 +39,54 @@
   function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.version === 2 ? s : null; } catch (e) { return null; } }
   function commit() { save(); render(); }
   let toastT = null;
-  function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
+  function toast(t, undoFn) {
+    const el = document.getElementById('toast');
+    el.innerHTML = `<span>${esc(t)}</span>${undoFn ? ' <button class="btn sm" data-act="undo">Undo</button>' : ''}`;
+    UI.undo = undoFn || null;
+    el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; UI.undo = null; }, undoFn ? 5000 : 3200);
+  }
+  // Snapshot part of the save, run a change, and offer Undo.
+  function withUndo(label, keys, change) {
+    const snap = keys.map((k) => JSON.stringify(k.get()));
+    change();
+    commit();
+    toast(label, () => { keys.forEach((k, i) => k.set(JSON.parse(snap[i]))); commit(); toast('Undone.'); });
+  }
+  const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function countUps() {
+    document.querySelectorAll('[data-count]').forEach((el) => {
+      const to = +el.dataset.count, from = +(el.dataset.from || to);
+      if (from === to || reduceMotion()) { el.textContent = eur(to); return; }
+      const t0 = performance.now(), dur = 650;
+      const step = (now) => { const k = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - k, 3); el.textContent = eur(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+  // FM-style processing overlay: dates tick forward to match day.
+  function processing(done) {
+    const end = E.dateOf(S);
+    const start = new Date(end); start.setDate(start.getDate() - 13);
+    const ov = document.createElement('div');
+    ov.className = 'processing';
+    ov.innerHTML = `<div class="proc-box"><small>Processing</small><b id="proc-date"></b><div class="bar"><i id="proc-bar"></i></div><small id="proc-note">Training, scouting and news…</small><small class="muted">Tap to skip</small></div>`;
+    document.body.appendChild(ov);
+    const dur = reduceMotion() ? 150 : 1100, t0 = performance.now();
+    const notes = ['Training sessions', 'Scouting reports', 'Medical updates', 'Media requests', 'Match preparation'];
+    let finished = false;
+    const finish = () => { if (finished) return; finished = true; ov.remove(); done(); };
+    ov.addEventListener('click', finish);
+    const step = (now) => {
+      if (finished) return;
+      const k = Math.min(1, (now - t0) / dur);
+      const d = new Date(start); d.setDate(start.getDate() + Math.round(13 * k));
+      document.getElementById('proc-date').textContent = E.dateText(d);
+      document.getElementById('proc-bar').style.width = (k * 100) + '%';
+      document.getElementById('proc-note').textContent = notes[Math.min(notes.length - 1, Math.floor(k * notes.length))] + '…';
+      if (k < 1) requestAnimationFrame(step); else setTimeout(finish, 120);
+    };
+    requestAnimationFrame(step);
+  }
   function openModal(html, wide) { modalRoot.innerHTML = `<div class="modal ${wide ? 'wide' : ''}">${html}</div>`; modalRoot.hidden = false; }
   function ask(text, yes, fn) {
     UI.pending = fn;
@@ -84,10 +131,18 @@
   }
 
   // ---------- Shell ----------
+  const ICON = {
+    home: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z', inbox: 'M3 6h18v12H3zM3 6l9 7 9-7', squad: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm8 1a2.5 2.5 0 1 0 0-5M3 20c0-4 3-6 6-6s6 2 6 6M15 14c3 0 6 1.5 6 5',
+    tactics: 'M4 3h16v18H4zM4 12h16M12 3v4M12 17v4M9 12a3 3 0 0 1 6 0', training: 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12',
+    matches: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', comps: 'M8 4h8v5a4 4 0 0 1-8 0zM5 5H3a3 3 0 0 0 5 3M19 5h2a3 3 0 0 1-5 3M12 13v4M8 20h8M10 17h4',
+    transfers: 'M4 8h14l-4-4M20 16H6l4 4', analysis: 'M4 20V10M10 20V4M16 20v-8M22 20H2', news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7',
+    club: 'M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5'
+  };
+  const icon = (k) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
   const NAV = [
-    ['home', '🏠', 'Home'], ['inbox', '✉️', 'Inbox'], ['squad', '👥', 'Squad'], ['tactics', '📋', 'Tactics'],
-    ['training', '🏋️', 'Training'], ['matches', '📅', 'Matches'], ['comps', '🏆', 'Competitions'],
-    ['transfers', '🔁', 'Transfers'], ['analysis', '📊', 'Analysis'], ['news', '📰', 'News'], ['club', '🏟️', 'Club']
+    ['home', 'Home'], ['inbox', 'Inbox'], ['squad', 'Squad'], ['tactics', 'Tactics'],
+    ['training', 'Training'], ['matches', 'Matches'], ['comps', 'Competitions'],
+    ['transfers', 'Transfers'], ['analysis', 'Analysis'], ['news', 'News'], ['club', 'Club']
   ];
   const TITLE = { home: 'Home', inbox: 'Inbox', squad: 'Squad', tactics: 'Tactics', training: 'Training', matches: 'Matches', comps: 'Competitions', transfers: 'Transfer Market', analysis: 'Analysis', news: 'News', club: 'Club & Board' };
 
@@ -100,7 +155,7 @@
     app.innerHTML = `<div class="shell">
       <aside class="side">
         <div class="side-club">${crest(c, 'lg')}<div><b>${esc(c.name)}</b><small>${lgOf(c).flag} ${esc(lgOf(c).name)}</small></div></div>
-        <nav>${NAV.map(([k, ic, l]) => `<button class="nav ${UI.view === k ? 'on' : ''}" data-act="view" data-v="${k}"><span class="ic">${ic}</span>${l}${k === 'inbox' && unread ? `<span class="badge">${unread}</span>` : ''}</button>`).join('')}</nav>
+        <nav>${NAV.map(([k, l]) => `<button class="nav ${UI.view === k ? 'on' : ''}" data-act="view" data-v="${k}"><span class="ic">${icon(k)}</span>${l}${k === 'inbox' && unread ? `<span class="badge">${unread}</span>` : ''}</button>`).join('')}</nav>
         <div class="side-foot"><small>${esc(S.manager)}</small><button class="link" data-act="menu">Main menu</button></div>
       </aside>
       <div class="mainwrap">
@@ -108,13 +163,16 @@
           <div class="crumbs"><h1>${TITLE[UI.view]}</h1><small>${esc(c.name)} · Season ${S.season}/${String(S.season + 1).slice(2)}</small></div>
           <div class="tb-info">
             <div><small>Date</small><b>${E.dateText(E.dateOf(S))}</b></div>
-            <div><small>Bank</small><b class="${c.money < 0 ? 'neg' : ''}">${eur(c.money)}</b></div>
+            <div><small>Bank</small><b class="${c.money < 0 ? 'neg' : ''}" data-count="${c.money}" data-from="${UI.prevMoney == null ? c.money : UI.prevMoney}">${eur(UI.prevMoney == null ? c.money : UI.prevMoney)}</b></div>
             <div><small>Transfers</small><b class="${E.windowOpen(S) ? 'pos-c' : ''}">${E.windowOpen(S) ? 'Window open' : 'Closed'}</b></div>
           </div>
           <button class="continue" data-act="continue">${contLabel} ▸</button>
         </header>
-        <main class="content">${VIEWS[UI.view]()}</main>
+        <main class="content ${UI.lastView !== UI.view ? 'enter' : ''}">${VIEWS[UI.view]()}</main>
       </div></div>`;
+    UI.lastView = UI.view;
+    countUps();
+    UI.prevMoney = c.money;
   }
 
   // ---------- Home ----------
@@ -580,7 +638,7 @@
   function doContinue() {
     if (S.sacked) return showJobs();
     if (S.seasonOver) return showSeasonEnd();
-    showPress();
+    processing(showPress);
   }
   function showJobs() {
     const offers = E.jobOffers(S);
@@ -815,18 +873,24 @@
     player(d) { showPlayer(+d.id); },
     squadtab(d) { UI.squadTab = d.t; render(); },
     sort(d) { if (UI.sort.k === d.k) UI.sort.d *= -1; else UI.sort = { k: d.k, d: ['name', 'pos', 'age', 'contract'].includes(d.k) ? 1 : -1 }; render(); },
-    setsel(d) { setSel(+d.id, d.to); closeModal(); commit(); },
+    setsel(d) { closeModal(); withUndo('Team sheet updated.', [TACT], () => setSel(+d.id, d.to)); },
     cycle(d) {
       const id = +d.id; const t = S.tactics;
-      if (t.xi.includes(id)) setSel(id, 'sub'); else if (t.bench.includes(id)) setSel(id, 'none'); else setSel(id, 'xi');
-      commit();
+      withUndo(`${P(id).name}: ${t.xi.includes(id) ? 'on the bench' : t.bench.includes(id) ? 'left out' : 'in the XI'}.`, [TACT], () => {
+        if (t.xi.includes(id)) setSel(id, 'sub'); else if (t.bench.includes(id)) setSel(id, 'none'); else setSel(id, 'xi');
+      });
     },
+    undo() { const f = UI.undo; UI.undo = null; document.getElementById('toast').hidden = true; if (f) f(); },
     formation(d) { S.tactics.formation = d.f; commit(); },
     mentality(d) { S.tactics.mentality = d.m; commit(); },
     autopick() { E.autoPick(S); toast('Best available team picked.'); commit(); },
     clearxi() { S.tactics.xi = []; S.tactics.bench = []; commit(); },
     renew(d) { const p = P(+d.id); ask(`Offer ${p.name} a 3-year deal at ${eur(E.renewDemand(p))} a week?`, 'Offer deal', () => { E.renew(S, p.id, 3); toast('Contract signed.'); closeModal(); commit(); }); },
-    listtoggle(d) { const p = P(+d.id); p.listed = !p.listed; p.morale = Math.max(20, p.morale - (p.listed ? 6 : 0)); toast(p.listed ? 'Transfer listed. Bids may arrive in the window.' : 'Removed from the list.'); closeModal(); commit(); },
+    listtoggle(d) {
+      const p = P(+d.id); closeModal();
+      const key = { get: () => ({ listed: p.listed, morale: p.morale }), set: (v) => { p.listed = v.listed; p.morale = v.morale; } };
+      withUndo(p.listed ? 'Removed from the transfer list.' : 'Transfer listed. Bids may arrive in the window.', [key], () => { p.listed = !p.listed; p.morale = Math.max(20, p.morale - (p.listed ? 6 : 0)); });
+    },
     findbuyer(d) {
       const o = E.findBuyer(S, +d.id); const p = P(+d.id);
       if (!o) return;
@@ -870,6 +934,7 @@
     talk(d) { teamTalk(d.k); }
   };
 
+  const TACT = { get: () => S.tactics, set: (v) => { S.tactics = v; } };
   function setSel(id, to) {
     const t = S.tactics;
     const p = P(id);
@@ -911,6 +976,7 @@
     }
   });
 
+  window.__gaffer = () => S; // for automated tests
   S = loadSave();
   render();
 })();
