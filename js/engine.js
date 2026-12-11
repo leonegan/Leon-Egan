@@ -468,7 +468,7 @@
       }
     }
     // cards
-    if (Math.random() < 0.022) {
+    if (Math.random() < 0.042) {
       const si = rnd(0, 1);
       const side = m.sides[si];
       const outfield = side.xi.filter((id) => state.players[id].pos !== 'GK');
@@ -501,7 +501,7 @@
       }
     }
     // injuries
-    if (Math.random() < 0.0012) {
+    if (Math.random() < 0.0095) {
       const si = rnd(0, 1);
       const side = m.sides[si];
       const fresh = side.xi.filter((id) => !side.hurt.includes(id));
@@ -559,8 +559,10 @@
       });
       side.hurt.forEach((id) => {
         const p = state.players[id]; if (!p) return;
-        p.inj = rnd(1, 5);
-        if (club.id === state.userClub) msg(state, 'Injury: ' + p.name, `${p.name} was hurt against ${state.clubs[m.sides[1 - si].cid].name}. Out for about ${p.inj} week${p.inj > 1 ? 's' : ''}.`);
+        // UEFA injury study: ~42% out a week or less, ~56% 1-4 weeks, a few long-term. One round = 2 weeks.
+        const r = Math.random();
+        p.inj = r < 0.45 ? 1 : r < 0.92 ? rnd(1, 2) : rnd(3, 10);
+        if (club.id === state.userClub) msg(state, 'Injury: ' + p.name, `${p.name} was hurt against ${state.clubs[m.sides[1 - si].cid].name}. Out for about ${p.inj * 2} weeks.`);
       });
       squadOf(state, club).forEach((p) => {
         const played = side.played.includes(p.id);
@@ -652,7 +654,7 @@
           p.morale = clamp(p.morale + it.morale, 20, 100);
           if (p.inj === 0 && Math.random() < it.injury) {
             p.inj = rnd(1, 3);
-            msg(state, 'Training injury: ' + p.name, `${p.name} picked up a knock in training. Out for ${p.inj} week${p.inj > 1 ? 's' : ''}. Lower the intensity to cut the risk.`);
+            msg(state, 'Training injury: ' + p.name, `${p.name} picked up a knock in training. Out for ${p.inj * 2} weeks. Lower the intensity to cut the risk.`);
           }
           if (p.inj === 0 && tr.rate > 0) {
             const focusAttrs = p.focus ? [p.focus] : tr.attrs;

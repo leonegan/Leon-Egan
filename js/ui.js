@@ -48,7 +48,7 @@
   function closeModal() { modalRoot.hidden = true; modalRoot.innerHTML = ''; }
   function status(p) {
     const out = [];
-    if (p.inj > 0) out.push(`<span class="status inj">INJ ${p.inj}w</span>`);
+    if (p.inj > 0) out.push(`<span class="status inj">INJ ${p.inj * 2}w</span>`);
     if (p.ban > 0) out.push(`<span class="status ban">BAN ${p.ban}</span>`);
     if (p.club === S.userClub) {
       if (S.tactics.xi.includes(p.id)) out.push('<span class="status xi">XI</span>');
@@ -163,7 +163,7 @@
         ${S.news.slice(0, 5).map(newsItem).join('')}
       </div>
       <div class="panel"><h3>Squad status</h3>
-        <p>🩹 Injured: <b>${injured.length}</b> ${injured.slice(0, 3).map((p) => esc(p.name) + ` (${p.inj}w)`).join(', ')}</p>
+        <p>🩹 Injured: <b>${injured.length}</b> ${injured.slice(0, 3).map((p) => esc(p.name) + ` (${p.inj * 2}w)`).join(', ')}</p>
         <p>🟥 Suspended: <b>${banned.length}</b> ${banned.slice(0, 3).map((p) => esc(p.name)).join(', ')}</p>
         <p>🔋 Low fitness: <b>${tired.length}</b> ${tired.slice(0, 3).map((p) => esc(p.name) + ` (${p.fit}%)`).join(', ')}</p>
         <p>Training: <b>${E.TRAINING_FOCUS[S.training.focus].label}</b>, ${E.INTENSITY[S.training.intensity].label.toLowerCase()} intensity</p>
@@ -342,7 +342,7 @@
           <div class="stat"><small>Attack</small><b>${prof.att}</b></div><div class="stat"><small>Midfield</small><b>${prof.mid}</b></div><div class="stat"><small>Defence</small><b>${prof.def}</b></div>
         </div>
         <div class="tw" style="max-height:60vh;overflow-y:auto"><table class="t"><thead><tr><th>Pick</th>${th('pos', 'Pos')}${th('name', 'Name')}${th('ovr', 'Ability', 1)}${th('fit', 'Fitness')}<th>Status</th>${th('rating', 'Avg', 1)}</tr></thead><tbody>
-          ${squad.map((p) => { const inXI = t.xi.includes(p.id), sub = t.bench.includes(p.id); return `<tr><td><button class="pick ${inXI ? 'xi' : sub ? 'sub' : ''}" data-act="cycle" data-id="${p.id}">${inXI ? 'XI' : sub ? 'SUB' : '—'}</button></td><td>${posB(p.pos)}</td><td class="name click" data-act="player" data-id="${p.id}" style="cursor:pointer">${esc(p.name)}</td><td class="num">${ovrB(ovr(p))}</td><td>${fitB(p.fit)} <small>${p.fit}%</small></td><td>${p.inj ? `<span class="status inj">INJ ${p.inj}w</span>` : ''}${p.ban ? '<span class="status ban">BAN</span>' : ''}</td><td class="num">${p.rn ? E.avgRating(p).toFixed(2) : '-'}</td></tr>`; }).join('')}
+          ${squad.map((p) => { const inXI = t.xi.includes(p.id), sub = t.bench.includes(p.id); return `<tr><td><button class="pick ${inXI ? 'xi' : sub ? 'sub' : ''}" data-act="cycle" data-id="${p.id}">${inXI ? 'XI' : sub ? 'SUB' : '—'}</button></td><td>${posB(p.pos)}</td><td class="name click" data-act="player" data-id="${p.id}" style="cursor:pointer">${esc(p.name)}</td><td class="num">${ovrB(ovr(p))}</td><td>${fitB(p.fit)} <small>${p.fit}%</small></td><td>${p.inj ? `<span class="status inj">INJ ${p.inj * 2}w</span>` : ''}${p.ban ? '<span class="status ban">BAN</span>' : ''}</td><td class="num">${p.rn ? E.avgRating(p).toFixed(2) : '-'}</td></tr>`; }).join('')}
         </tbody></table></div>
         <small>Tap the Pick button to cycle: XI → SUB → out.</small>
       </div></div>`;
