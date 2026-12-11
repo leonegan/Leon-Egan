@@ -28,7 +28,15 @@
   const ovrB = (o) => `<span class="ovr ${ovrCls(o)}">${o}</span>`;
   const posB = (pos) => `<span class="pos pos-${pos}">${pos}</span>`;
   const av = (v) => `<span class="av a${v >= 80 ? 4 : v >= 68 ? 3 : v >= 55 ? 2 : v >= 40 ? 1 : 0}">${v}</span>`;
-  const crest = (c, size) => `<span class="crest ${size || ''}" style="background:${c.colour}">${esc(c.short)}</span>`;
+  const crest = (c, size) => `<span class="crest svgc ${size || ''}" title="${esc(c.name)}">${E.crestSVG(c)}</span>`;
+  const FA_CREST = '<span class="crest svgc lg"><svg viewBox="0 0 40 46"><path d="M4 4h32v18c0 12-8 18-16 22C12 40 4 34 4 22z" fill="#42566c" stroke="#8aa0b6" stroke-width="2"/><text x="20" y="28" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">FA</text></svg></span>';
+  const face = (p, md, cls) => `<span class="face ${cls || ''}">${E.faceSVG(p, md || E.mood(p))}</span>`;
+  function stadiumOf(c) {
+    const r = E.seeded(c.id * 131 + 7);
+    const names = ['Park', 'Road', 'Arena', 'Stadium', 'Ground', 'Lane'];
+    const short = c.name.replace(/^(FC|AC|AS|CD|SC|US|SV|RC)\s+|\s+(FC|AFC|United|City|Rovers|Athletic|Town)$/g, '');
+    return { name: `${short} ${names[Math.floor(r() * names.length)]}`, cap: Math.round((3000 + Math.pow(c.rep, 2) * 6 + r() * 4000) / 100) * 100, built: 1890 + Math.floor(r() * 120) };
+  }
   const clubL = (c, size) => `<span class="cl">${crest(c, size || 'sm')}${esc(c.name)}</span>`;
   const formB = (arr) => `<span class="form">${arr.map((x) => `<span class="${x}">${x}</span>`).join('')}</span>`;
   const fitB = (f) => `<span class="fit" title="Fitness ${f}%"><i style="width:${f}%;background:${f >= 85 ? '#2fd28a' : f >= 65 ? '#e8c04a' : '#ef5b5b'}"></i></span>`;
@@ -258,7 +266,8 @@
       body = `<small>${d}</small><h2 style="margin:4px 0 14px;font-size:1.3rem">${esc(m.title)}</h2><div class="msg-body">${esc(m.body)}</div>
         ${m.pid != null && P(m.pid) ? `<p><button class="link" data-act="player" data-id="${m.pid}">View ${esc(P(m.pid).name)}'s profile</button></p>` : ''}
         ${m.choices && !m.done ? `<div class="choices">${m.choices.map(([k, l]) => `<button class="btn" data-act="choice" data-id="${m.id}" data-k="${k}">${esc(l)}</button>`).join('')}</div>` : ''}
-        ${m.reply ? `<div class="reply">${esc(m.reply)}</div>` : ''}
+        ${m.convo ? `<div class="chat">${m.convo.map((c) => c.who === 'you' ? `<div class="bubble you"><p>${esc(c.text)}</p></div>` : `<div class="bubble him">${m.pid != null && P(m.pid) ? face(P(m.pid), m.face, 'sm') : ''}<div><p>${esc(c.text)}</p>${c.body ? `<small>${esc(c.body)}</small>` : ''}</div></div>`).join('')}</div>` : ''}
+        ${m.reply && !m.convo ? `<div class="reply">${esc(m.reply)}</div>` : ''}
         ${offer ? `<div class="choices"><button class="btn primary" data-act="acceptoffer" data-id="${offer.id}">Accept ${eur(offer.fee)}</button><button class="btn danger" data-act="rejectoffer" data-id="${offer.id}">Reject bid</button></div>` : (m.offer != null ? '<div class="reply">This bid is closed.</div>' : '')}`;
     }
     return `<div class="inbox"><div class="panel msg-list">${S.inbox.map((x) => `<div class="msg ${x.read ? '' : 'unread'} ${x.id === UI.inboxSel ? 'sel' : ''}" data-act="openmsg" data-id="${x.id}"><b>${esc(x.title)}</b>${(x.choices && !x.done) || (x.offer != null && S.offers.some((o) => o.id === x.offer)) ? '<div class="need">NEEDS YOUR REPLY</div>' : ''}<small>${esc(x.body.split('\n')[0]).slice(0, 70)}</small></div>`).join('')}</div>
@@ -320,7 +329,7 @@
       actions = `<div class="row"><button class="btn primary" data-act="bidopen" data-id="${p.id}">${club ? 'Make a bid' : 'Sign free agent'}</button><button class="btn" data-act="shortlist" data-id="${p.id}">${short ? '★ On shortlist' : '☆ Add to shortlist'}</button></div>
         ${club && !E.wantsToJoin(S, p) ? '<div class="warnbox">He is not interested in joining a smaller club.</div>' : ''}`;
     }
-    openModal(`<div class="modal-head"><div class="row">${club ? crest(club, 'lg') : '<span class="crest lg" style="background:#42566c">FA</span>'}<div><h2 style="font-size:1.4rem">${esc(p.name)}</h2><small>${posName[p.pos]} · ${p.age} years · ${club ? esc(club.name) : 'Free agent'} ${p.club != null ? '· ' + E.LEAGUES.find((l) => l.id === club.league).flag : ''}</small><div style="margin-top:4px">${status(p)}</div></div></div><button class="x" data-act="close">×</button></div>
+    openModal(`<div class="modal-head"><div class="row">${face(p, null, 'lg')}${club ? crest(club, 'lg') : FA_CREST}<div><h2 style="font-size:1.4rem">${esc(p.name)}</h2><small>${posName[p.pos]} · ${p.age} years · ${club ? esc(club.name) : 'Free agent'} ${p.club != null ? '· ' + E.LEAGUES.find((l) => l.id === club.league).flag : ''}</small><div style="margin-top:4px">${status(p)} <span class="chip">Personality: <b>${esc(E.personality(p))}</b></span></div></div></div><button class="x" data-act="close">×</button></div>
       <div class="grid g2">
         <div><h3>Attributes</h3>${E.ATTRS.map((k) => `<div class="attr"><span>${E.ATTR_LABEL[k]}</span><div class="bar"><i style="width:${p.a[k]}%;background:${p.a[k] >= 75 ? '#2fd28a' : p.a[k] >= 55 ? '#8bd450' : p.a[k] >= 40 ? '#e8c04a' : '#5c6f84'}"></i></div>${av(p.a[k])}</div>`).join('')}
           ${mine && p.prog ? `<small>Training progress shows in weekly reports.</small>` : ''}</div>
@@ -385,7 +394,7 @@
     return `<div class="grid g3">
       <div class="panel"><div class="panel-head"><h3>Team shape</h3><button class="btn sm noprint" onclick="window.print()">Print team sheet</button></div>
         <div class="pitch"><div class="box top"></div><div class="box bot"></div>
-          ${slots.map((s) => `<div class="slot ${s.p ? '' : 'empty'}" style="left:${s.x}%;top:${s.y}%" ${s.p ? `data-act="player" data-id="${s.p.id}"` : ''}><div class="shirt" style="background:${c.colour}">${s.p ? ovr(s.p) : ''}</div><div class="nm">${s.p ? esc(s.p.name.split(' ').slice(-1)[0]) + (s.oop ? ' ⚠' : '') : s.pos}</div></div>`).join('')}
+          ${slots.map((s) => `<div class="slot ${s.p ? '' : 'empty'}" style="left:${s.x}%;top:${s.y}%" ${s.p ? `data-act="player" data-id="${s.p.id}"` : ''}><div class="shirt">${E.kitSVG(c.kit.home, s.p ? ovr(s.p) : '')}</div><div class="nm">${s.p ? esc(s.p.name.split(' ').slice(-1)[0]) + (s.oop ? ' ⚠' : '') : s.pos}</div></div>`).join('')}
         </div>
         <h3 style="margin-top:14px">Bench (${t.bench.length}/${E.BENCH})</h3>
         <p>${t.bench.map((id) => P(id)).filter(Boolean).map((p) => `${posB(p.pos)} ${esc(p.name)}`).join('<br>') || '<span class="muted">No subs picked.</span>'}</p>
@@ -609,7 +618,9 @@
     const squad = E.squadOf(S, c);
     const wages = squad.reduce((s, p) => s + p.wage, 0);
     const gate = Math.round(c.rep * 1500 * Math.pow(lgOf(c).strength / 55, 2));
-    return `<div class="grid g3">
+    const st = stadiumOf(c);
+    return `<div class="panel stadium"><div class="stad-art"></div><div class="row">${crest(c, 'xl')}<div><h2 style="margin:0">${esc(st.name)}</h2><small>Home of ${esc(c.name)} · Built ${st.built}</small><div style="margin-top:6px">Capacity <b>${st.cap.toLocaleString('en-IE')}</b></div></div><div class="kits">${['home', 'away', 'third'].map((k) => `<div>${E.kitSVG(c.kit[k], '')}<small>${k}</small></div>`).join('')}</div></div></div>
+    <div class="grid g3">
       <div class="panel"><h3>Board</h3>${meter('Board', S.board.conf)}${meter('Fans', S.board.fans)}
         <p>Season target: <b>${E.targetText(E.boardTarget(S, c))}</b></p><p>Current position: <b>${E.ordinal(E.userPos(S))}</b></p>
         <p class="muted">Win games and meet the target to keep the board happy. If confidence drops too low, you will be sacked.</p></div>
@@ -660,7 +671,7 @@
     const q = E.pressConference(S);
     if (!q) return;
     openModal(`<div class="modal-head"><div><h3>Pre-match press conference</h3><small>${esc(q.date)}</small></div><button class="x" data-act="close">×</button></div>
-      <p class="muted">Journalist:</p><p class="press-q">“${esc(q.q)}”</p>
+      <p class="journo muted">${q.journalist ? `<b>${esc(q.journalist.name)}</b> · ${esc(q.journalist.outlet)}` : 'Journalist:'}</p><p class="press-q">“${esc(q.q)}”</p>
       <div class="answers">${q.a.map(([k, l]) => `<button data-act="press" data-k="${k}">${esc(l)}</button>`).join('')}</div>
       <p style="margin-top:14px"><button class="link" data-act="prematch">Skip — send your assistant</button></p>`);
     UI.pressQ = q;

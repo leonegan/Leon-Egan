@@ -307,3 +307,27 @@ button:active:not(:disabled) { transform: scale(.97); }
 /* 2D match canvas */
 .m2d{border-radius:10px;overflow:hidden;background:#0b1118;border:1px solid var(--line,#22303e)}
 .m2d canvas{display:block;width:100%}
+
+/* Faces, kits, crests */
+.crest.svgc { background: none; border: none; border-radius: 0; text-shadow: none; }
+.crest.svgc svg { width: 100%; height: 100%; display: block; }
+.face { display: inline-block; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: #1b2633; flex: none; }
+.face svg { width: 100%; height: 100%; display: block; }
+.face.lg { width: 72px; height: 72px; }
+.face.sm { width: 34px; height: 34px; }
+.slot .shirt { background: none !important; width: 38px; height: 38px; border: none; box-shadow: none; }
+.slot .shirt svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.chat { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.bubble { max-width: 85%; display: flex; gap: 8px; align-items: flex-end; animation: modalIn .2s ease; }
+.bubble p { margin: 0; padding: 9px 12px; border-radius: 14px; background: #1d2a38; }
+.bubble.you { align-self: flex-end; }
+.bubble.you p { background: var(--accent2); color: #fff; border-bottom-right-radius: 4px; }
+.bubble.him p { border-bottom-left-radius: 4px; }
+.bubble small { display: block; color: var(--muted, #8aa0b6); font-style: italic; margin: 4px 0 0 4px; }
+.stadium { position: relative; overflow: hidden; margin-bottom: 14px; background: linear-gradient(180deg, #0f2a1c, #12202d 70%); }
+.stadium .stad-art { position: absolute; inset: auto 0 0 0; height: 40%; background: repeating-linear-gradient(90deg, rgba(47,210,138,.08) 0 30px, rgba(47,210,138,.03) 30px 60px); pointer-events: none; }
+.stadium .row { position: relative; gap: 16px; flex-wrap: wrap; }
+.stadium .kits { margin-left: auto; display: flex; gap: 10px; }
+.stadium .kits div { text-align: center; }
+.stadium .kits svg { width: 46px; height: 46px; display: block; }
+.journo b { color: var(--text, #e8eef5); }
