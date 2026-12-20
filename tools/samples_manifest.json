@@ -1,0 +1,226 @@
+[
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/raw/stadium-crowd-applause.wav",
+  "name": "stadium-crowd",
+  "author": "soundkit (soundza)",
+  "license": "CC0 1.0",
+  "url": "https://github.com/soundza/soundkit"
+ },
+ {
+  "category": "applause",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/raw/crowd-clapping.wav",
+  "name": "crowd-clapping",
+  "author": "soundkit (soundza)",
+  "license": "CC0 1.0",
+  "url": "https://github.com/soundza/soundkit"
+ },
+ {
+  "category": "applause",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/raw/celebration-applause-big.wav",
+  "name": "applause-big",
+  "author": "sfx-kit (wyzowl)",
+  "license": "CC0 1.0",
+  "url": "https://github.com/wyzowl/sfx-kit"
+ },
+ {
+  "category": "applause",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/raw/celebration-applause-small.wav",
+  "name": "applause-small",
+  "author": "sfx-kit (wyzowl)",
+  "license": "CC0 1.0",
+  "url": "https://github.com/wyzowl/sfx-kit"
+ },
+ {
+  "category": "applause",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/raw/applause.wav",
+  "name": "applause-room",
+  "author": "jinglescript (receptron)",
+  "license": "CC0 1.0",
+  "url": "https://github.com/receptron/jinglescript"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/649156.mp3",
+  "name": "arena-roar",
+  "author": "tylermyers1992 (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/tylermyers1992/sounds/649156/"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/678544.mp3",
+  "name": "crowd-roar-a",
+  "author": "mglennsound (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mglennsound/sounds/678544/"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/678545.mp3",
+  "name": "crowd-roar-b",
+  "author": "mglennsound (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mglennsound/sounds/678545/"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/678542.mp3",
+  "name": "roar-clapping",
+  "author": "mglennsound (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mglennsound/sounds/678542/"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/678541.mp3",
+  "name": "roar-natural",
+  "author": "mglennsound (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mglennsound/sounds/678541/"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/678546.mp3",
+  "name": "roar-rise",
+  "author": "mglennsound (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mglennsound/sounds/678546/"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/678543.mp3",
+  "name": "roar-clapping-long",
+  "author": "mglennsound (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mglennsound/sounds/678543/"
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/346689.mp3",
+  "name": "cheer-swell",
+  "author": "deleted_user_2104797 (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/deleted_user_2104797/sounds/346689/",
+  "start": 3.0
+ },
+ {
+  "category": "cheer",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/455659.mp3",
+  "name": "outdoor-whistles",
+  "author": "kyles (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/455659/",
+  "start": 0,
+  "end": 20
+ },
+ {
+  "category": "bed",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/574850.mp3",
+  "name": "small-club-crowd",
+  "author": "TRP (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/TRP/sounds/574850/"
+ },
+ {
+  "category": "bed",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/455659.mp3",
+  "name": "crowd-settling",
+  "author": "kyles (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/455659/",
+  "start": 19.5
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/651646.mp3",
+  "name": "close-cheer-a",
+  "author": "Krizin (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Krizin/sounds/651646/"
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/859009.mp3",
+  "name": "close-cheer-b",
+  "author": "ElevatorFan2020 (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ElevatorFan2020/sounds/859009/"
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/752709.mp3",
+  "name": "close-cheer-c",
+  "author": "Nox_Sound (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Nox_Sound/sounds/752709/"
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/267249.mp3",
+  "name": "close-cheer-d",
+  "author": "BerlinGameScene (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/BerlinGameScene/sounds/267249/"
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/264377.mp3",
+  "name": "close-group-1",
+  "author": "HowardV (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/HowardV/sounds/264377/",
+  "start": 0.0,
+  "end": 4.0
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/264377.mp3",
+  "name": "close-group-2",
+  "author": "HowardV (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/HowardV/sounds/264377/",
+  "start": 4.0,
+  "end": 8.0
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/264377.mp3",
+  "name": "close-group-3",
+  "author": "HowardV (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/HowardV/sounds/264377/",
+  "start": 8.0,
+  "end": 12.0
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/264377.mp3",
+  "name": "close-group-4",
+  "author": "HowardV (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/HowardV/sounds/264377/",
+  "start": 12.0,
+  "end": 16.0
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/264377.mp3",
+  "name": "close-group-5",
+  "author": "HowardV (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/HowardV/sounds/264377/",
+  "start": 16.0,
+  "end": 20.0
+ },
+ {
+  "category": "shout",
+  "src": "/tmp/claude-0/s/448447601020/scratchpad/fsraw/264377.mp3",
+  "name": "close-group-6",
+  "author": "HowardV (Freesound)",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/HowardV/sounds/264377/",
+  "start": 20.0,
+  "end": 24.0
+ }
+]

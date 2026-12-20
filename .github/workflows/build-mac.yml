@@ -1,0 +1,65 @@
+name: Build DropCrowd (Mac)
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Universal: Apple Silicon + Intel)
+        run: |
+          cmake -S . -B build -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build build --config Release -j 4 --target DropCrowd_VST3 DropCrowd_AU DetectorTests DropCrowdRender
+
+      - name: Detector tests
+        run: ./build/DetectorTests Tests/data/test_song.wav
+
+      - name: Sign (ad-hoc)
+        run: |
+          VST3=build/DropCrowd_artefacts/Release/VST3/DropCrowd.vst3
+          AU=build/DropCrowd_artefacts/Release/AU/DropCrowd.component
+          codesign --force --deep -s - "$VST3"
+          codesign --force --deep -s - "$AU"
+          lipo -info "$VST3/Contents/MacOS/DropCrowd"
+
+      - name: Validate with pluginval
+        run: |
+          curl -sL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process \
+            --skip-gui-tests build/DropCrowd_artefacts/Release/VST3/DropCrowd.vst3
+
+      - name: Render demo
+        run: |
+          RENDER=$(find build -name DropCrowdRender -type f -perm -u+x | head -1)
+          "$RENDER" Tests/data/test_song.wav demo_auto.wav
+
+      - name: Package
+        run: |
+          mkdir -p dist/DropCrowd
+          cp -R build/DropCrowd_artefacts/Release/VST3/DropCrowd.vst3 dist/DropCrowd/
+          cp -R build/DropCrowd_artefacts/Release/AU/DropCrowd.component dist/DropCrowd/
+          cp installer/Install-DropCrowd.command dist/DropCrowd/
+          cp installer/HOW-TO-INSTALL.txt dist/DropCrowd/
+          cp CREDITS.md dist/DropCrowd/
+          chmod +x dist/DropCrowd/Install-DropCrowd.command
+          cp demo_auto.wav dist/
+          cd dist && ditto -c -k --keepParent DropCrowd DropCrowd-Mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DropCrowd-Mac
+          path: |
+            dist/DropCrowd-Mac.zip
+            dist/demo_auto.wav

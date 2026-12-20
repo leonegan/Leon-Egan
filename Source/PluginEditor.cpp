@@ -1,0 +1,220 @@
+#include "PluginEditor.h"
+
+namespace Colours
+{
+    const juce::Colour bg       { 0xff0e0f14 };
+    const juce::Colour panel    { 0xff181a22 };
+    const juce::Colour text     { 0xffeef0f6 };
+    const juce::Colour dim      { 0xff8a8fa3 };
+    const juce::Colour accent   { 0xffff2e88 };   // hot pink club light
+    const juce::Colour accent2  { 0xff7c5cff };   // violet
+    const juce::Colour building { 0xffffb020 };
+    const juce::Colour riding   { 0xff22d39a };
+}
+
+DropCrowdLook::DropCrowdLook()
+{
+    setColour (juce::Slider::textBoxTextColourId, Colours::text);
+    setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    setColour (juce::Label::textColourId, Colours::text);
+    setColour (juce::TextButton::textColourOffId, Colours::text);
+    setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+    setColour (juce::ToggleButton::textColourId, Colours::text);
+    setColour (juce::ToggleButton::tickColourId, Colours::accent);
+    setColour (juce::ToggleButton::tickDisabledColourId, Colours::dim);
+}
+
+void DropCrowdLook::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos,
+                                      float start, float end, juce::Slider&)
+{
+    auto b = juce::Rectangle<int> (x, y, w, h).toFloat().reduced (6.0f);
+    const float r = juce::jmin (b.getWidth(), b.getHeight()) * 0.5f;
+    const auto c = b.getCentre();
+    const float angle = start + pos * (end - start);
+
+    juce::Path track;
+    track.addCentredArc (c.x, c.y, r - 4, r - 4, 0, start, end, true);
+    g.setColour (juce::Colour (0xff2a2d3a));
+    g.strokePath (track, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    juce::Path val;
+    val.addCentredArc (c.x, c.y, r - 4, r - 4, 0, start, angle, true);
+    g.setGradientFill (juce::ColourGradient (Colours::accent2, c.x - r, c.y, Colours::accent, c.x + r, c.y, false));
+    g.strokePath (val, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    g.setColour (Colours::panel.brighter (0.15f));
+    g.fillEllipse (c.x - r * 0.62f, c.y - r * 0.62f, r * 1.24f, r * 1.24f);
+    juce::Path dot;
+    dot.addRoundedRectangle (-2.0f, -r * 0.58f, 4.0f, r * 0.26f, 2.0f);
+    g.setColour (Colours::text);
+    g.fillPath (dot, juce::AffineTransform::rotation (angle).translated (c.x, c.y));
+}
+
+void DropCrowdLook::drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&,
+                                          bool highlighted, bool down)
+{
+    auto r = b.getLocalBounds().toFloat().reduced (1.5f);
+    const bool on = b.getToggleState() || down;
+    juce::Colour base = b.getProperties()["accent"].isVoid() ? Colours::accent2
+                                                              : juce::Colour ((juce::uint32) (juce::int64) b.getProperties()["accent"]);
+    g.setColour (on ? base : Colours::panel.brighter (highlighted ? 0.12f : 0.05f));
+    g.fillRoundedRectangle (r, 10.0f);
+    g.setColour (on ? base.brighter (0.4f) : base.withAlpha (0.6f));
+    g.drawRoundedRectangle (r, 10.0f, 1.5f);
+}
+
+juce::Font DropCrowdLook::getTextButtonFont (juce::TextButton&, int h)
+{
+    return juce::Font (juce::FontOptions (juce::jmin (22.0f, h * 0.45f), juce::Font::bold));
+}
+
+//==============================================================================
+DropCrowdEditor::DropCrowdEditor (DropCrowdProcessor& p) : AudioProcessorEditor (&p), proc (p)
+{
+    setLookAndFeel (&look);
+
+    setupKnob (size, "size", "CROWD SIZE");
+    setupKnob (hype, "hype", "HYPE");
+    setupKnob (sens, "sens", "SENSITIVITY");
+    setupKnob (room, "room", "CLUB SYSTEM");
+    setupKnob (crowdVol, "crowdVol", "CROWD VOL");
+    setupKnob (trackVol, "trackVol", "TRACK VOL");
+    size.slider.setTextValueSuffix (" people");
+
+    auto* modeParam = proc.apvts.getParameter ("mode");
+    for (auto* b : { &autoBtn, &manualBtn })
+    {
+        b->setClickingTogglesState (false);
+        b->getProperties().set ("accent", (juce::int64) Colours::accent2.getARGB());
+        addAndMakeVisible (*b);
+    }
+    autoBtn.onClick = [modeParam] { modeParam->beginChangeGesture(); modeParam->setValueNotifyingHost (0.0f); modeParam->endChangeGesture(); };
+    manualBtn.onClick = [modeParam] { modeParam->beginChangeGesture(); modeParam->setValueNotifyingHost (1.0f); modeParam->endChangeGesture(); };
+
+    addAndMakeVisible (claps);
+    clapsAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "claps", claps);
+
+    buildBtn.setButtonText ("HOLD: BUILD");
+    buildBtn.getProperties().set ("accent", (juce::int64) Colours::building.getARGB());
+    dropBtn.setButtonText ("DROP!");
+    dropBtn.getProperties().set ("accent", (juce::int64) Colours::accent.getARGB());
+    auto* buildParam = proc.apvts.getParameter ("build");
+    auto* dropParam = proc.apvts.getParameter ("drop");
+    buildBtn.onHold = [buildParam] (bool d) { buildParam->beginChangeGesture(); buildParam->setValueNotifyingHost (d ? 1.0f : 0.0f); buildParam->endChangeGesture(); };
+    dropBtn.onHold  = [dropParam]  (bool d) { dropParam->beginChangeGesture();  dropParam->setValueNotifyingHost (d ? 1.0f : 0.0f);  dropParam->endChangeGesture(); };
+    addAndMakeVisible (buildBtn);
+    addAndMakeVisible (dropBtn);
+
+    setSize (780, 480);
+    startTimerHz (30);
+}
+
+DropCrowdEditor::~DropCrowdEditor()
+{
+    setLookAndFeel (nullptr);
+}
+
+void DropCrowdEditor::setupKnob (Knob& k, const juce::String& id, const juce::String& title)
+{
+    k.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 110, 20);
+    k.slider.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
+    addAndMakeVisible (k.slider);
+    k.label.setText (title, juce::dontSendNotification);
+    k.label.setJustificationType (juce::Justification::centred);
+    k.label.setFont (juce::Font (juce::FontOptions (14.0f, juce::Font::bold)));
+    k.label.setColour (juce::Label::textColourId, Colours::dim);
+    addAndMakeVisible (k.label);
+    k.att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, id, k.slider);
+}
+
+void DropCrowdEditor::timerCallback()
+{
+    const bool manual = proc.apvts.getRawParameterValue ("mode")->load() > 0.5f;
+    autoBtn.setToggleState (! manual, juce::dontSendNotification);
+    manualBtn.setToggleState (manual, juce::dontSendNotification);
+    sens.slider.setEnabled (! manual);
+
+    const int s = proc.uiStatus.load();
+    const float e = proc.uiEnergy.load(), in = proc.uiIntensity.load();
+    if (s != status || std::abs (e - energy) > 0.003f || std::abs (in - intensity) > 0.003f)
+    {
+        status = s; energy = e; intensity = in;
+        repaint (statusArea.getUnion (meterArea));
+    }
+}
+
+void DropCrowdEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (Colours::bg);
+
+    // header glow
+    g.setGradientFill (juce::ColourGradient (Colours::accent.withAlpha (0.25f), 0, 0,
+                                             Colours::bg.withAlpha (0.0f), 0, 90, false));
+    g.fillRect (0, 0, getWidth(), 90);
+
+    g.setColour (Colours::text);
+    g.setFont (juce::Font (juce::FontOptions (30.0f, juce::Font::bold)));
+    g.drawText ("DROPCROWD", 24, 18, 300, 36, juce::Justification::centredLeft);
+    g.setColour (Colours::dim);
+    g.setFont (juce::Font (juce::FontOptions (13.0f)));
+    g.drawText ("club crowd  -  you are in the crowd", 26, 50, 320, 18, juce::Justification::centredLeft);
+
+    // status lights
+    const char* names[] = { "IDLE", "BUILDING", "DROP!", "RIDING" };
+    const juce::Colour cols[] = { Colours::dim, Colours::building, Colours::accent, Colours::riding };
+    auto sa = statusArea;
+    const int w = sa.getWidth() / 4;
+    for (int i = 0; i < 4; ++i)
+    {
+        auto cell = sa.removeFromLeft (w).reduced (4, 0);
+        const bool on = i == status;
+        g.setColour (on ? cols[i] : Colours::panel);
+        g.fillRoundedRectangle (cell.toFloat(), 8.0f);
+        g.setColour (on ? juce::Colours::black : Colours::dim);
+        g.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
+        g.drawText (names[i], cell, juce::Justification::centred);
+    }
+
+    // crowd energy meter
+    auto m = meterArea.toFloat();
+    g.setColour (Colours::panel);
+    g.fillRoundedRectangle (m, 6.0f);
+    auto fill = m.withWidth (m.getWidth() * juce::jlimit (0.0f, 1.0f, intensity));
+    g.setGradientFill (juce::ColourGradient (Colours::accent2, m.getX(), 0, Colours::accent, m.getRight(), 0, false));
+    g.fillRoundedRectangle (fill, 6.0f);
+    g.setColour (Colours::text);
+    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    g.drawText ("CROWD ENERGY", meterArea.reduced (8, 0), juce::Justification::centredLeft);
+}
+
+void DropCrowdEditor::resized()
+{
+    auto r = getLocalBounds().reduced (20);
+    auto header = r.removeFromTop (60);
+    auto modeArea = header.removeFromRight (260).withSizeKeepingCentre (260, 40);
+    autoBtn.setBounds (modeArea.removeFromLeft (128));
+    modeArea.removeFromLeft (4);
+    manualBtn.setBounds (modeArea);
+
+    r.removeFromTop (8);
+    statusArea = r.removeFromTop (38);
+    r.removeFromTop (8);
+    meterArea = r.removeFromTop (22);
+    r.removeFromTop (14);
+
+    auto buttons = r.removeFromBottom (64);
+    r.removeFromBottom (6);
+    auto knobs = r;
+    const int kw = knobs.getWidth() / 6;
+    for (auto* k : { &size, &hype, &sens, &room, &crowdVol, &trackVol })
+    {
+        auto cell = knobs.removeFromLeft (kw);
+        k->label.setBounds (cell.removeFromTop (20));
+        k->slider.setBounds (cell.reduced (2));
+    }
+
+    claps.setBounds (buttons.removeFromLeft (170).reduced (0, 16));
+    buildBtn.setBounds (buttons.removeFromLeft (buttons.getWidth() / 2).reduced (8, 4));
+    dropBtn.setBounds (buttons.reduced (8, 4));
+}
