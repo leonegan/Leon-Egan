@@ -1,0 +1,48 @@
+name: Build KeyDrop
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build tests
+        run: cmake --build build --parallel
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
+
+  macos:
+    runs-on: macos-14
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (universal: Apple Silicon + Intel)
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DKEYDROP_BUILD_PLUGIN=ON
+          -DKEYDROP_BUILD_TESTS=OFF
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - name: Build VST3 + AU
+        run: cmake --build build --target KeyDrop_VST3 KeyDrop_AU --parallel
+      - name: Sign (ad-hoc) and package
+        run: |
+          ART=build/plugin/KeyDrop_artefacts/Release
+          mkdir -p dist
+          cp -R "$ART/VST3/KeyDrop.vst3" dist/
+          cp -R "$ART/AU/KeyDrop.component" dist/
+          codesign --force --deep --sign - dist/KeyDrop.vst3
+          codesign --force --deep --sign - dist/KeyDrop.component
+          lipo -info dist/KeyDrop.vst3/Contents/MacOS/KeyDrop
+          cp README.md dist/README.md
+          cd dist && ditto -c -k --keepParent . ../KeyDrop-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyDrop-macOS
+          path: KeyDrop-macOS.zip
