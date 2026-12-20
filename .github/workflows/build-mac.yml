@@ -3,6 +3,7 @@ name: Build DropCrowd (Mac)
 on:
   push:
     branches: [ "**" ]
+    paths-ignore: [ ".github/workflows/publish-release.yml" ]
   workflow_dispatch:
 
 jobs:

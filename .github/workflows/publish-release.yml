@@ -1,0 +1,36 @@
+name: Publish Mac release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run id to publish"
+        required: true
+      tag:
+        description: "Release tag"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DropCrowd-Mac
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dist
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ inputs.tag }}" dist/DropCrowd-Mac.zip \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "DropCrowd ${{ inputs.tag }} (Mac)" \
+            --notes "DropCrowd for FL Studio on Mac (VST3 + AU, Apple Silicon + Intel). Unzip and open HOW-TO-INSTALL.txt."
