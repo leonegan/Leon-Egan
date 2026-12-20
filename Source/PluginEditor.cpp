@@ -105,8 +105,9 @@ DropCrowdEditor::DropCrowdEditor (DropCrowdProcessor& p) : AudioProcessorEditor 
     addAndMakeVisible (buildBtn);
     addAndMakeVisible (dropBtn);
 
-    setSize (780, 480);
-    startTimerHz (30);
+    addAndMakeVisible (scene);
+    setSize (860, 720);
+    startTimerHz (60);
 }
 
 DropCrowdEditor::~DropCrowdEditor()
@@ -135,6 +136,17 @@ void DropCrowdEditor::timerCallback()
     manualBtn.setToggleState (manual, juce::dontSendNotification);
     sens.slider.setEnabled (! manual);
 
+    sceneClock += 1.0 / 60.0;
+    CrowdScene::Frame fr;
+    fr.timeSec = sceneClock;
+    fr.beat = proc.uiBeat.load();
+    fr.intensity = proc.uiIntensity.load();
+    fr.buildEnergy = proc.uiEnergy.load();
+    fr.status = proc.uiStatus.load();
+    fr.crowdSize = proc.apvts.getRawParameterValue ("size")->load();
+    fr.sinceDrop = proc.uiSinceDrop.load();
+    scene.setFrame (fr);
+
     const int s = proc.uiStatus.load();
     const float e = proc.uiEnergy.load(), in = proc.uiIntensity.load();
     if (s != status || std::abs (e - energy) > 0.003f || std::abs (in - intensity) > 0.003f)
@@ -158,7 +170,7 @@ void DropCrowdEditor::paint (juce::Graphics& g)
     g.drawText ("DROPCROWD", 24, 18, 300, 36, juce::Justification::centredLeft);
     g.setColour (Colours::dim);
     g.setFont (juce::Font (juce::FontOptions (13.0f)));
-    g.drawText ("club crowd  -  you are in the crowd", 26, 50, 320, 18, juce::Justification::centredLeft);
+    g.drawText ("club sound system  +  real crowd", 26, 50, 320, 18, juce::Justification::centredLeft);
 
     // status lights
     const char* names[] = { "IDLE", "BUILDING", "DROP!", "RIDING" };
@@ -198,6 +210,8 @@ void DropCrowdEditor::resized()
     manualBtn.setBounds (modeArea);
 
     r.removeFromTop (8);
+    scene.setBounds (r.removeFromTop (290));
+    r.removeFromTop (10);
     statusArea = r.removeFromTop (38);
     r.removeFromTop (8);
     meterArea = r.removeFromTop (22);

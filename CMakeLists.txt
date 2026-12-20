@@ -44,7 +44,8 @@ target_sources(DropCrowd PRIVATE
     Source/PluginEditor.cpp
     Source/CrowdEngine.cpp
     Source/SampleLibrary.cpp
-    Source/DropDetector.cpp)
+    Source/DropDetector.cpp
+    Source/CrowdScene.cpp)
 
 file(GLOB DROPCROWD_SAMPLES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/Samples/*.ogg)
 juce_add_binary_data(DropCrowdSamples SOURCES ${DROPCROWD_SAMPLES})
@@ -78,4 +79,11 @@ if(DROPCROWD_BUILD_TOOLS)
     target_sources(DropCrowdRender PRIVATE tools/RenderMain.cpp)
     target_compile_definitions(DropCrowdRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
     target_link_libraries(DropCrowdRender PRIVATE DropCrowd DropCrowdSamples)
+endif()
+
+if(DROPCROWD_BUILD_TOOLS)
+    juce_add_console_app(DropCrowdSceneShot PRODUCT_NAME "DropCrowdSceneShot")
+    target_sources(DropCrowdSceneShot PRIVATE tools/SceneShot.cpp Source/CrowdScene.cpp)
+    target_compile_definitions(DropCrowdSceneShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(DropCrowdSceneShot PRIVATE juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()

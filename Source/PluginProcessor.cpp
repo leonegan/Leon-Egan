@@ -136,7 +136,7 @@ void DropCrowdProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     crowd.setBeatInfo (bpm, ppq, hasPpq && hostPlaying);
     crowd.setBuildEnergy (energy);
     crowd.setRiding (riding);
-    if (dropNow) { crowd.triggerDrop(); dropFlashUntil = clock + 2.0; }
+    if (dropNow) { crowd.triggerDrop(); dropFlashUntil = clock + 2.0; lastDropClock = clock; }
 
     // Crowd plays while the song plays; fades out when you stop.
     const bool recentAudio = clock - lastInputTime < 1.5;
@@ -178,6 +178,9 @@ void DropCrowdProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     uiStatus.store ((int) st);
     uiEnergy.store (energy);
     uiIntensity.store (crowd.getIntensity());
+    freeBeat += dt * bpm / 60.0;
+    uiBeat.store (hasPpq && hostPlaying ? ppq : freeBeat);
+    uiSinceDrop.store ((float) juce::jmin (99.0, clock - lastDropClock));
 }
 
 juce::AudioProcessorEditor* DropCrowdProcessor::createEditor()

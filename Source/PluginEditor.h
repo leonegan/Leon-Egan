@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include "CrowdScene.h"
 
 class DropCrowdLook : public juce::LookAndFeel_V4
 {
@@ -58,6 +59,8 @@ private:
     int status = 0;
     float energy = 0.0f, intensity = 0.0f;
     juce::Rectangle<int> statusArea, meterArea;
+    CrowdScene scene;
+    double sceneClock = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DropCrowdEditor)
 };

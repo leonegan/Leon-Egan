@@ -59,6 +59,8 @@ public:
     std::atomic<int> uiStatus { 0 };
     std::atomic<float> uiEnergy { 0.0f };
     std::atomic<float> uiIntensity { 0.0f };
+    std::atomic<double> uiBeat { 0.0 };
+    std::atomic<float> uiSinceDrop { 99.0f };
     int getSampleCounts (int cat) const { return shared->library.count ((SampleLibrary::Category) cat); }
     int getUserSampleCount() const { return shared->userSamplesLoaded; }
 
@@ -81,6 +83,7 @@ private:
     bool manualRiding = false;
     double dropFlashUntil = 0.0, clock = 0.0;
     double lastInputTime = -100.0;
+    double freeBeat = 0.0, lastDropClock = -100.0;
 
     std::atomic<float>* pMode = nullptr;
     std::atomic<float>* pSize = nullptr;

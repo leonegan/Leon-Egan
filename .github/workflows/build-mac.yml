@@ -55,6 +55,7 @@ jobs:
           cp CREDITS.md dist/DropCrowd/
           chmod +x dist/DropCrowd/Install-DropCrowd.command
           cp demo_auto.wav dist/
+          cp assets/cover.png dist/DropCrowd/cover.png
           cd dist && ditto -c -k --keepParent DropCrowd DropCrowd-Mac.zip
 
       - uses: actions/upload-artifact@v4

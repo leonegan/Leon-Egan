@@ -64,6 +64,7 @@ int main (int argc, char** argv)
     setParam (proc, "room", (float) opt ("--room", 0.6));
     setParam (proc, "crowdVol", (float) opt ("--crowd-db", -6.0));
     setParam (proc, "trackVol", (float) opt ("--track-db", 0.0));
+    setParam (proc, "sens", (float) opt ("--sens", 0.5));
 
     const double buildStart = args.contains ("--build") ? args[args.indexOf ("--build") + 1].getDoubleValue() : -1;
     const double buildEnd   = args.contains ("--build") ? args[args.indexOf ("--build") + 2].getDoubleValue() : -1;
@@ -75,6 +76,15 @@ int main (int argc, char** argv)
 
     juce::MidiBuffer midi;
     int lastStatus = -1;
+    // Optional: dump the crowd state 30x per second (drives the scene video)
+    std::unique_ptr<juce::FileOutputStream> csv;
+    if (args.contains ("--state-csv"))
+    {
+        auto f = juce::File::getCurrentWorkingDirectory().getChildFile (args[args.indexOf ("--state-csv") + 1]);
+        f.deleteFile();
+        csv = std::make_unique<juce::FileOutputStream> (f);
+    }
+    double nextFrame = 0.0;
     for (int pos = 0; pos < len; pos += block)
     {
         const int n = juce::jmin (block, len - pos);
@@ -85,6 +95,13 @@ int main (int argc, char** argv)
         juce::AudioBuffer<float> view (audio.getArrayOfWritePointers(), 2, pos, n);
         proc.processBlock (view, midi);
 
+        if (csv != nullptr && head.seconds >= nextFrame)
+        {
+            nextFrame += 1.0 / 30.0;
+            *csv << juce::String (head.seconds, 4) << "," << juce::String (proc.uiBeat.load(), 4) << ","
+                 << proc.uiStatus.load() << "," << juce::String (proc.uiIntensity.load(), 4) << ","
+                 << juce::String (proc.uiEnergy.load(), 4) << "," << juce::String (proc.uiSinceDrop.load(), 3) << "\n";
+        }
         const int st = proc.uiStatus.load();
         if (st != lastStatus)
         {
