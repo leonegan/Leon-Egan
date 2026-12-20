@@ -8,6 +8,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(KEYDROP_BUILD_TESTS "Build unit tests" ON)
 option(KEYDROP_BUILD_PLUGIN "Build the JUCE plugin" OFF)
 
+# Newer CMake (4.x) rejects old minimum versions in fetched dependencies.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 include(FetchContent)
 FetchContent_Declare(signalsmith-stretch
     GIT_REPOSITORY https://github.com/Signalsmith-Audio/signalsmith-stretch.git
