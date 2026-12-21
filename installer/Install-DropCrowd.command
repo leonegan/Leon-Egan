@@ -10,6 +10,8 @@ cp -R DropCrowd.component "$AU_DIR/"
 # Remove the "downloaded from the internet" flag and re-sign on this Mac,
 # so macOS Gatekeeper does not block the plugin inside FL Studio.
 xattr -cr "$VST3_DIR/DropCrowd.vst3" "$AU_DIR/DropCrowd.component" 2>/dev/null
+chmod -R u+rwX,go+rX "$VST3_DIR/DropCrowd.vst3" "$AU_DIR/DropCrowd.component"
+chmod +x "$VST3_DIR/DropCrowd.vst3/Contents/MacOS/"* "$AU_DIR/DropCrowd.component/Contents/MacOS/"*
 codesign --force --deep -s - "$VST3_DIR/DropCrowd.vst3" 2>/dev/null
 codesign --force --deep -s - "$AU_DIR/DropCrowd.component" 2>/dev/null
 # Also clean any copy put in the system-wide plug-in folders by hand
