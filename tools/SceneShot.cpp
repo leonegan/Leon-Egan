@@ -35,6 +35,7 @@ int main (int argc, char** argv)
             f.intensity = (float) v[3].getDoubleValue(); f.buildEnergy = (float) v[4].getDoubleValue();
             f.sinceDrop = (float) v[5].getDoubleValue(); f.crowd = size; f.venue = venue;
             if (v.size() >= 8) { f.venue = v[6].getIntValue(); f.crowd = (float) v[7].getDoubleValue(); }
+            if (v.size() >= 10) { f.door = (float) v[8].getDoubleValue(); f.timeOfNight = v[9].getIntValue(); }
             juce::Image img (juce::Image::RGB, 820, 290, true);
             juce::Graphics g (img);
             scene.paintScene (g, img.getBounds().toFloat(), f);
@@ -57,6 +58,8 @@ int main (int argc, char** argv)
         CrowdScene::Frame f;
         f.timeSec = s.beat * 0.47; f.beat = s.beat; f.status = s.status;
         f.intensity = s.intensity; f.buildEnergy = s.energy; f.sinceDrop = s.sinceDrop; f.crowd = 0.6f; f.venue = venue;
+        f.timeOfNight = juce::SystemStats::getEnvironmentVariable ("DC_TIME", "1").getIntValue();
+        f.door = (float) juce::SystemStats::getEnvironmentVariable ("DC_DOOR", "0").getDoubleValue();
         scene.paintScene (g, img.getBounds().toFloat(), f);
         save (img, out.getChildFile (juce::String (s.name) + ".png"));
     }

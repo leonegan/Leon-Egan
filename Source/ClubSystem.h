@@ -24,6 +24,12 @@ public:
         comp.prepare (spec);
         comp.setThreshold (-16.0f); comp.setRatio (2.5f); comp.setAttack (12.0f); comp.setRelease (140.0f);
         verb.prepare (spec);
+        for (auto* f : { &wall1, &wall2 })
+        {
+            f->prepare (spec);
+            f->setType (juce::dsp::StateVariableTPTFilterType::lowpass);
+            f->setResonance (0.6f);
+        }
         delayLen = (int) (0.2 * sr) + 1;
         delay.assign ((size_t) delayLen * 2, 0.0f);
         writePos = 0;
@@ -32,7 +38,7 @@ public:
 
     void reset()
     {
-        sub.reset(); scoop.reset(); air.reset(); comp.reset(); verb.reset();
+        sub.reset(); scoop.reset(); air.reset(); comp.reset(); verb.reset(); wall1.reset(); wall2.reset();
         std::fill (delay.begin(), delay.end(), 0.0f);
     }
 
@@ -43,6 +49,11 @@ public:
         ac = Venue::acoustics (v);
         lastAmount = -1.0f;   // force new filters/reverb
     }
+
+    // Smoking area: 0 = door shut (muffled), 1 = door wide open
+    void setDoor (float d) { door = juce::jlimit (0.0f, 1.0f, d); }
+    // Time of night: emptier rooms ring more
+    void setRoomWetScale (float k) { if (std::abs (k - wetScale) > 0.001f) { wetScale = k; lastAmount = -1.0f; } }
 
     void process (juce::AudioBuffer<float>& buf, int numSamples, float amount)
     {
@@ -109,6 +120,22 @@ public:
 
         verb.process (ctx);
 
+        // Heard through a wall (smoking area): steep lowpass, opens up when the door swings open
+        if (ac.wallCutHz > 0.0f)
+        {
+            const float shut = std::log (ac.wallCutHz), open = std::log (14000.0f);
+            const float cutoff = std::exp (shut + (open - shut) * std::pow (door, 0.7f));
+            const float c = std::exp (open + (std::log (cutoff) - open) * amount);   // room knob blends it in
+            wall1.setCutoffFrequency (c);
+            wall2.setCutoffFrequency (c);
+            wall1.process (ctx);
+            wall2.process (ctx);
+            // the wall also soaks up level; the door lets it out
+            const float g = juce::Decibels::decibelsToGain ((-7.0f + 6.0f * door) * amount);
+            buf.applyGain (0, 0, numSamples, g);
+            buf.applyGain (1, 0, numSamples, g);
+        }
+
         // keep perceived level roughly the same as the dry track
         buf.applyGain (0, 0, numSamples, juce::Decibels::decibelsToGain (-2.5f * amount));
         buf.applyGain (1, 0, numSamples, juce::Decibels::decibelsToGain (-2.5f * amount));
@@ -129,7 +156,7 @@ private:
         *air.state   = *C::makeHighShelf (sr, 7000.0, 0.7f, juce::Decibels::decibelsToGain (ac.airDb * a));
         juce::dsp::Reverb::Parameters p;
         p.roomSize = ac.roomSize; p.damping = ac.damping; p.width = ac.width;
-        p.wetLevel = ac.wet * a; p.dryLevel = 1.0f;
+        p.wetLevel = juce::jmin (0.6f, ac.wet * wetScale) * a; p.dryLevel = 1.0f;
         verb.setParameters (p);
     }
 
@@ -141,6 +168,8 @@ private:
     std::vector<float> delay;
     int delayLen = 1, writePos = 0;
     float lastAmount = -1.0f;
+    juce::dsp::StateVariableTPTFilter<float> wall1, wall2;
+    float door = 0.0f, wetScale = 1.0f;
     int venue = Venue::Club;
     Venue::Acoustics ac = Venue::acoustics (Venue::Club);
 };

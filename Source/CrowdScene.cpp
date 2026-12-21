@@ -18,6 +18,7 @@ namespace
         { Colour (0xffff2a2a), Colour (0xfff4f1ea), Colour (0xffb3121f), Colour (0xffffd9b0) },  // warehouse
         { Colour (0xff22d3ee), Colour (0xffff3fa4), Colour (0xffffc83d), Colour (0xff8b5cff) },  // festival
         { Colour (0xffff3030), Colour (0xffff8a1f), Colour (0xffd4145a), Colour (0xffff5e3a) },  // basement
+        { Colour (0xffffb35c), Colour (0xffffd08a), Colour (0xffff8f4a), Colour (0xffffc46b) },  // smoking area (warm bulbs)
     };
 
     Colour paletteAt (int venue, float t)
@@ -49,6 +50,7 @@ namespace
             case Venue::Warehouse: return { 0.85f, 0.48f, 70, 190, 1.0f };
             case Venue::Festival:  return { 0.62f, 0.52f, 110, 220, 0.6f };
             case Venue::Basement:  return { 1.22f, 0.40f, 22, 60, 0.9f };
+            case Venue::SmokingArea: return { 1.15f, 0.50f, 8, 30, 0.0f };
             default:               return { 1.0f, 0.46f, 35, 130, 0.75f };
         }
     }
@@ -89,6 +91,7 @@ void CrowdScene::paintScene (juce::Graphics& g, juce::Rectangle<float> area, con
         case Venue::Warehouse: drawWarehouse (g, area, f); break;
         case Venue::Festival:  drawFestival (g, area, f); break;
         case Venue::Basement:  drawBasement (g, area, f); break;
+        case Venue::SmokingArea: drawSmokingArea (g, area, f); break;
         default:               drawClub (g, area, f); break;
     }
 
@@ -102,11 +105,36 @@ void CrowdScene::paintScene (juce::Graphics& g, juce::Rectangle<float> area, con
     std::sort (order.begin(), order.end(), [] (const Person* a, const Person* b) { return a->depth > b->depth; });
 
     const float beatPulse = std::pow (1.0f - frac (f.beat), 4.0f);
+    // Outside, people stand around talking and smoking; a few cheer when the drop leaks out
+    Frame pf = f;
+    if (f.venue == Venue::SmokingArea)
+    {
+        pf.intensity = f.intensity * 0.35f;
+        pf.buildEnergy = 0.0f;
+        pf.status = f.sinceDrop < 4.0f && f.door > 0.3f ? 3 : 0;
+    }
     for (auto* p : order)
     {
         const float hue = (float) (f.timeSec * 0.05) + p->x * 0.6f;
-        auto rim = paletteAt (f.venue, hue).withMultipliedBrightness (0.55f + 0.4f * f.intensity + 0.3f * beatPulse * f.intensity);
-        drawPerson (g, *p, area, f, rim, look.scale, horizon);
+        auto rim = paletteAt (f.venue, hue).withMultipliedBrightness (0.55f + 0.4f * pf.intensity + 0.3f * beatPulse * pf.intensity);
+        drawPerson (g, *p, area, pf, rim, look.scale, horizon);
+
+        // cigarette smoke drifting up from some of them
+        if (f.venue == Venue::SmokingArea && p->phase < 0.55f)
+        {
+            const float sc = area.getHeight() / 300.0f * look.scale * lerp (0.40f, 1.25f, 1.0f - p->depth);
+            const float px = area.getX() + p->x * area.getWidth() + 7.0f * sc;
+            const float feet = lerp (horizon + area.getHeight() * 0.06f, area.getBottom() + 30.0f * sc, 1.0f - p->depth);
+            const float py = feet - 72.0f * sc;
+            for (int k = 0; k < 5; ++k)
+            {
+                const float life = frac (f.timeSec * 0.35 + p->phase * 3.0 + k * 0.2);
+                const float rx = std::sin ((float) f.timeSec * 1.1f + k + p->phase * 9.0f) * 6.0f * sc * life;
+                const float rad = (2.0f + 9.0f * life) * sc;
+                g.setColour (Colour (0xffd8d4cc).withAlpha (0.16f * (1.0f - life)));
+                g.fillEllipse (px + rx - rad, py - life * 40.0f * sc - rad, rad * 2.0f, rad * 2.0f);
+            }
+        }
     }
 
     // Basement: steam rising off the crowd
@@ -130,6 +158,29 @@ void CrowdScene::paintScene (juce::Graphics& g, juce::Rectangle<float> area, con
     {
         g.setColour (juce::Colours::white.withAlpha (clamp01 (strobe)));
         g.fillRect (area);
+    }
+
+    // Time of night
+    if (f.timeOfNight == 0 && f.venue != Venue::SmokingArea)
+    {   // 10 PM: some house lights still on, room not full yet
+        g.setColour (Colour (0xff9fb4ff).withAlpha (0.07f));
+        g.fillRect (area);
+    }
+    else if (f.timeOfNight == 2)
+    {   // 4 AM: thick haze hanging in the air
+        juce::ColourGradient haze (Colour (0xffc8c0d8).withAlpha (0.20f), area.getX(), area.getY(),
+                                   Colour (0x00c8c0d8), area.getX(), area.getBottom(), false);
+        g.setGradientFill (haze);
+        g.fillRect (area);
+    }
+    {
+        const float s = area.getHeight() / 300.0f;
+        auto badge = juce::Rectangle<float> (area.getX() + 10 * s, area.getY() + 10 * s, 74 * s, 22 * s);
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillRoundedRectangle (badge, 6 * s);
+        g.setColour (juce::Colours::white.withAlpha (0.9f));
+        g.setFont (juce::Font (juce::FontOptions (13.0f * s, juce::Font::bold)));
+        g.drawText (Venue::timeName (f.timeOfNight), badge, juce::Justification::centred);
     }
 
     juce::ColourGradient vig (juce::Colours::transparentBlack, area.getCentreX(), area.getCentreY(),
@@ -543,6 +594,126 @@ void CrowdScene::drawBasement (juce::Graphics& g, juce::Rectangle<float> a, cons
     // thick, warm, sweaty haze
     g.setColour (Colour (0xffff5a30).withAlpha (0.06f + 0.10f * I));
     g.fillRect (a.getX(), ceil, a.getWidth(), a.getBottom() - ceil);
+}
+
+void CrowdScene::drawSmokingArea (juce::Graphics& g, juce::Rectangle<float> a, const Frame& f) const
+{
+    const float t = (float) f.timeSec;
+    const float kick = std::pow (1.0f - frac (f.beat), 5.0f);
+    const float horizon = a.getY() + a.getHeight() * lookFor (f.venue).horizon;
+    const float s = a.getHeight() / 300.0f;
+
+    // night sky with a city glow at the bottom
+    juce::ColourGradient sky (Colour (0xff070a18), a.getX(), a.getY(), Colour (0xff2a1d33), a.getX(), horizon, false);
+    g.setGradientFill (sky);
+    g.fillRect (a);
+    juce::Random st (77);
+    for (int i = 0; i < 40; ++i)
+    {
+        const float tw = 0.4f + 0.6f * std::abs (std::sin (t * (0.5f + st.nextFloat()) + i));
+        g.setColour (juce::Colours::white.withAlpha (0.35f * tw));
+        g.fillEllipse (a.getX() + st.nextFloat() * a.getWidth(), a.getY() + st.nextFloat() * a.getHeight() * 0.25f, 1.4f * s, 1.4f * s);
+    }
+
+    // back wall of the club (brick), the dancefloor is behind it
+    const float wallTop = a.getY() + a.getHeight() * 0.22f;
+    g.setColour (Colour (0xff1a1213));
+    g.fillRect (a.getX(), wallTop, a.getWidth(), horizon - wallTop + 6 * s);
+    const float bw = 24 * s, bh = 8 * s;
+    for (int row = 0; wallTop + row * bh < horizon; ++row)
+        for (int col = -1; col * bw < a.getWidth(); ++col)
+        {
+            const float x = a.getX() + col * bw + (row % 2 ? bw * 0.5f : 0.0f), y = wallTop + row * bh;
+            const float v = 0.5f + 0.5f * std::sin ((float) (col * 5 + row * 11));
+            g.setColour (Colour (0xff2b1c1b).withMultipliedBrightness (0.6f + 0.5f * v));
+            g.fillRect (x + 1, y + 1, bw - 2, bh - 2);
+        }
+    // the whole wall throbs a little with the sub
+    g.setColour (Colour (0xff6a2a50).withAlpha (0.10f * kick * (0.4f + f.intensity)));
+    g.fillRect (a.getX(), wallTop, a.getWidth(), horizon - wallTop);
+
+    // the door to the dancefloor: light leaks under it; when it opens, the club pours out
+    const float dw = 46 * s, dh = 74 * s;
+    auto door = juce::Rectangle<float> (a.getX() + a.getWidth() * 0.70f, horizon - dh, dw, dh);
+    const auto clubCol = paletteAt (Venue::Club, t * 0.4f);
+    g.setColour (Colour (0xff050405));
+    g.fillRect (door);
+    if (f.door > 0.02f)
+    {
+        auto inside = door.withWidth (dw * f.door);
+        g.setColour (clubCol.withMultipliedBrightness (0.6f + 0.6f * kick));
+        g.fillRect (inside);
+        juce::Path spill;
+        spill.startNewSubPath (door.getX(), door.getBottom());
+        spill.lineTo (door.getX() + dw * f.door, door.getBottom());
+        spill.lineTo (door.getX() + dw * f.door + 90 * s, a.getBottom());
+        spill.lineTo (door.getX() - 70 * s, a.getBottom());
+        spill.closeSubPath();
+        g.setGradientFill (juce::ColourGradient (clubCol.withAlpha (0.45f * f.door), door.getCentreX(), door.getBottom(),
+                                                 clubCol.withAlpha (0.0f), door.getCentreX(), a.getBottom(), false));
+        g.fillPath (spill);
+        // the open door panel
+        g.setColour (Colour (0xff2a2426));
+        g.fillRect (door.getX() + dw * f.door - 3 * s, door.getY(), 3 * s + dw * 0.25f * f.door, dh);
+    }
+    g.setColour (clubCol.withAlpha (0.5f + 0.4f * kick));
+    g.fillRect (door.getX(), door.getBottom() - 2 * s, dw, 2 * s);
+    g.setColour (Colour (0xff3a3236));
+    g.drawRect (door.expanded (2 * s), 2.0f * s);
+    // little lit sign above the door
+    g.setColour (Colour (0xff22d39a).withAlpha (0.85f));
+    g.fillRoundedRectangle (door.getX() + 6 * s, door.getY() - 14 * s, dw - 12 * s, 9 * s, 2 * s);
+
+    // patio heater glowing orange
+    const float hx = a.getX() + a.getWidth() * 0.18f;
+    g.setColour (Colour (0xff3a3a40));
+    g.fillRect (hx - 1.5f * s, horizon - 90 * s, 3 * s, 90 * s);
+    g.fillEllipse (hx - 14 * s, horizon - 96 * s, 28 * s, 7 * s);
+    const float flick = 0.85f + 0.15f * std::sin (t * 9.0f) * std::sin (t * 5.3f);
+    g.setGradientFill (juce::ColourGradient (Colour (0xffff7a2a).withAlpha (0.55f * flick), hx, horizon - 88 * s,
+                                             Colour (0x00ff7a2a), hx + 70 * s, horizon - 88 * s, true));
+    g.fillEllipse (hx - 70 * s, horizon - 158 * s, 140 * s, 140 * s);
+
+    // festoon bulbs strung across the yard
+    for (int strand = 0; strand < 2; ++strand)
+    {
+        const float y0 = a.getY() + a.getHeight() * (0.08f + 0.07f * strand);
+        const float sag = 22 * s;
+        juce::Path wire;
+        const int nb = 14;
+        for (int i = 0; i <= nb; ++i)
+        {
+            const float u = (float) i / nb;
+            const float x = a.getX() + u * a.getWidth();
+            const float y = y0 + sag * 4.0f * u * (1.0f - u);
+            if (i == 0) wire.startNewSubPath (x, y); else wire.lineTo (x, y);
+        }
+        g.setColour (Colour (0xff141418));
+        g.strokePath (wire, juce::PathStrokeType (1.2f * s));
+        for (int i = 0; i <= nb; ++i)
+        {
+            const float u = (i + 0.5f * strand) / nb;
+            const float x = a.getX() + u * a.getWidth();
+            const float y = y0 + sag * 4.0f * u * (1.0f - u) + 3 * s;
+            const float on = 0.75f + 0.25f * std::sin (t * 0.7f + i * 1.7f);
+            g.setGradientFill (juce::ColourGradient (Colour (0xffffc46b).withAlpha (0.35f * on), x, y,
+                                                     Colour (0x00ffc46b), x + 16 * s, y, true));
+            g.fillEllipse (x - 16 * s, y - 16 * s, 32 * s, 32 * s);
+            g.setColour (Colour (0xffffe2a8).withAlpha (on));
+            g.fillEllipse (x - 2.2f * s, y - 2.2f * s, 4.4f * s, 5.0f * s);
+        }
+    }
+
+    // ground: wet concrete with a warm sheen
+    juce::ColourGradient ground (Colour (0xff201a1c), a.getX(), horizon, Colour (0xff0b090a), a.getX(), a.getBottom(), false);
+    g.setGradientFill (ground);
+    g.fillRect (a.getX(), horizon, a.getWidth(), a.getBottom() - horizon);
+    // a bench and a bin
+    g.setColour (Colour (0xff120e10));
+    g.fillRect (a.getX() + a.getWidth() * 0.04f, horizon - 10 * s, 60 * s, 5 * s);
+    g.fillRect (a.getX() + a.getWidth() * 0.05f, horizon - 5 * s, 3 * s, 10 * s);
+    g.fillRect (a.getX() + a.getWidth() * 0.04f + 54 * s, horizon - 5 * s, 3 * s, 10 * s);
+    g.fillRoundedRectangle (a.getX() + a.getWidth() * 0.92f, horizon - 22 * s, 16 * s, 24 * s, 2 * s);
 }
 
 //==============================================================================

@@ -26,6 +26,12 @@ void CrowdEngine::prepare (double sampleRate, int maxBlock)
     closeHighpass.prepare (spec);
     closeHighpass.setType (juce::dsp::StateVariableTPTFilterType::highpass);
     closeHighpass.setCutoffFrequency (110.0f);
+    for (auto* f : { &wallA, &wallB })
+    {
+        f->prepare ({ sr, (juce::uint32) juce::jmax (1, maxBlock), 4 });   // mid + far buses
+        f->setType (juce::dsp::StateVariableTPTFilterType::lowpass);
+        f->setResonance (0.6f);
+    }
 
     layers.clear();
     layers.push_back ({ SampleLibrary::Bed,      Far });
@@ -33,6 +39,7 @@ void CrowdEngine::prepare (double sampleRate, int maxBlock)
     layers.push_back ({ SampleLibrary::Cheer,    Far });
     layers.push_back ({ SampleLibrary::Cheer,    Mid });
     layers.push_back ({ SampleLibrary::Applause, Mid });
+    layers.push_back ({ SampleLibrary::Bed,      Close });   // smokers chatting right next to you
 
     pendingBurst.clear();
     pendingBurst.reserve (64);
@@ -60,6 +67,10 @@ void CrowdEngine::applyVenue (int v)
             mp.roomSize = 0.25f; mp.damping = 0.75f; mp.wetLevel = 0.35f; mp.dryLevel = 0.85f;
             fp.roomSize = 0.35f; fp.damping = 0.80f; fp.wetLevel = 0.55f; fp.dryLevel = 0.50f;
             farCut = 2600.0f; venueScale = 0.8f; break;
+        case Venue::SmokingArea: // outside; the dancefloor is behind the wall
+            mp.roomSize = 0.55f; mp.damping = 0.60f; mp.wetLevel = 0.40f; mp.dryLevel = 0.60f;
+            fp.roomSize = 0.75f; fp.damping = 0.65f; fp.wetLevel = 0.70f; fp.dryLevel = 0.35f;
+            farCut = 2400.0f; venueScale = 0.75f; break;
         default:                 // club
             mp.roomSize = 0.45f; mp.damping = 0.55f; mp.wetLevel = 0.30f; mp.dryLevel = 0.75f;
             fp.roomSize = 0.72f; fp.damping = 0.65f; fp.wetLevel = 0.75f; fp.dryLevel = 0.30f;
@@ -74,7 +85,7 @@ void CrowdEngine::reset()
 {
     for (auto& v : voices) v.active = false;
     for (auto& l : layers) { l.level = 0.0f; l.voiceA = l.voiceB = -1; l.samplesToNextSwap = 0; }
-    midVerb.reset(); farVerb.reset(); farLowpass.reset(); closeHighpass.reset();
+    midVerb.reset(); farVerb.reset(); farLowpass.reset(); closeHighpass.reset(); wallA.reset(); wallB.reset();
     pendingBurst.clear();
     intensity = 0.15f; dropBoost = 0.0f; sinceDrop = 1.0e9; activeGain = active ? 1.0f : 0.0f;
 }
@@ -160,11 +171,13 @@ void CrowdEngine::updateLayers (int numSamples)
         auto& L = layers[li];
         switch (li)
         {
-            case 0: L.target = (0.14f + 0.14f * s) * (1.0f - 0.45f * I); break;                 // far chatter
-            case 1: L.target = (0.10f + 0.04f * s) * (1.0f - 0.65f * I); break;                 // mid chatter
+            case 0: L.target = (0.14f + 0.14f * s) * (1.0f - 0.45f * I) * settings.chatter; break;   // far chatter
+            case 1: L.target = (0.10f + 0.04f * s) * (1.0f - 0.65f * I) * settings.chatter; break;   // mid chatter
             case 2: L.target = smoothstep (0.18f, 0.85f, I) * (0.45f + 0.45f * s) * venueScale; break;       // far roar
             case 3: L.target = smoothstep (0.45f, 1.0f, I) * (0.45f + 0.35f * s) * venueScale; break;        // mid roar
             case 4: L.target = 0.35f * dropBoost * settings.hype + 0.12f * buildEnergy; break;  // applause
+            case 5: L.target = settings.venue == Venue::SmokingArea
+                               ? (0.16f + 0.22f * s) * (1.0f - 0.3f * I) * juce::jmin (1.4f, settings.chatter) : 0.0f; break;
             default: break;
         }
 
@@ -216,8 +229,10 @@ void CrowdEngine::scheduleOneShots (int numSamples)
         expected -= 1.0f;
 
         const float r = rand01();
-        const int bus = r < 0.22f ? Close : r < 0.65f ? Mid : Far;
-        const float whistleChance = 0.08f + 0.25f * I * settings.hype;
+        // outside, most of the shouting is inside the club; only a few smokers near you
+        const float closeShare = settings.venue == Venue::SmokingArea ? 0.10f : 0.22f;
+        const int bus = r < closeShare ? Close : r < 0.65f ? Mid : Far;
+        const float whistleChance = juce::jmin (0.6f, (0.08f + 0.25f * I * settings.hype) * settings.whistles);
         const auto cat = rand01() < whistleChance ? SampleLibrary::Whistle : SampleLibrary::Shout;
         const float g = bus == Close ? 0.45f + 0.35f * rand01()
                       : bus == Mid   ? 0.30f + 0.25f * rand01()
@@ -369,6 +384,20 @@ void CrowdEngine::render (juce::AudioBuffer<float>& out, int numSamples)
         juce::dsp::AudioBlock<float> b (chans, 2, (size_t) numSamples);
         farLowpass.process (juce::dsp::ProcessContextReplacing<float> (b));
         farVerb.process (juce::dsp::ProcessContextReplacing<float> (b));
+    }
+    if (settings.venue == Venue::SmokingArea)
+    {   // the dancefloor crowd is behind the wall: muffled, until the door opens
+        const float shut = std::log (650.0f), open = std::log (9000.0f);
+        const float c = std::exp (shut + (open - shut) * std::pow (settings.door, 0.7f));
+        wallA.setCutoffFrequency (c);
+        wallB.setCutoffFrequency (c);
+        float* chans[4] = { busBuf.getWritePointer (Mid * 2), busBuf.getWritePointer (Mid * 2 + 1),
+                            busBuf.getWritePointer (Far * 2), busBuf.getWritePointer (Far * 2 + 1) };
+        juce::dsp::AudioBlock<float> b (chans, 4, (size_t) numSamples);
+        wallA.process (juce::dsp::ProcessContextReplacing<float> (b));
+        wallB.process (juce::dsp::ProcessContextReplacing<float> (b));
+        const float g = juce::Decibels::decibelsToGain (-4.0f + 4.0f * settings.door);
+        for (int ch = 0; ch < 4; ++ch) juce::FloatVectorOperations::multiply (chans[ch], g, numSamples);
     }
 
     // ---- sum to output ----

@@ -19,6 +19,8 @@ public:
         float crowd = 0.3f;       // 0..1 how full the venue is
         int venue = Venue::Club;
         float sinceDrop = 99.0f;  // seconds
+        int timeOfNight = 1;      // 0 = 10 PM, 1 = 1 AM, 2 = 4 AM
+        float door = 0.0f;        // smoking area: door to the dancefloor (0 shut .. 1 open)
     };
 
     CrowdScene();
@@ -45,6 +47,7 @@ private:
     void drawWarehouse (juce::Graphics&, juce::Rectangle<float>, const Frame&) const;
     void drawFestival (juce::Graphics&, juce::Rectangle<float>, const Frame&) const;
     void drawBasement (juce::Graphics&, juce::Rectangle<float>, const Frame&) const;
+    void drawSmokingArea (juce::Graphics&, juce::Rectangle<float>, const Frame&) const;
     void drawBeams (juce::Graphics&, juce::Rectangle<float>, const Frame&, int count, float topY,
                     float spread, float alphaScale) const;
     // Laser show from one source point: fans open/close, sweep on the bar, chase on the drop

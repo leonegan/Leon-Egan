@@ -56,7 +56,20 @@ private:
     juce::ComboBox venueBox, presetBox;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> venueAtt;
     juce::TextButton saveBtn { "SAVE" };
-    juce::Label venueLabel, presetLabel;
+    juce::Label venueLabel, presetLabel, timeLabel;
+    juce::ComboBox timeBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> timeAtt;
+    int lastTime = -1;
+
+    // Reference track (side by side with a pro track)
+    juce::TextButton yourBtn { "YOUR TRACK" }, refBtn { "REFERENCE" }, loadRefBtn { "LOAD REF..." }, remeasureBtn { "RE-MEASURE" };
+    juce::ToggleButton matchToggle { "Match level" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> matchAtt;
+    std::unique_ptr<juce::FileChooser> chooser;
+    void chooseReference();
+    void paintCompare (juce::Graphics&, juce::Rectangle<int>);
+    juce::Rectangle<int> compareArea;
+    int compareTick = 0;
     void refreshPresets();
     void askPresetName();
     int lastVenue = -1;

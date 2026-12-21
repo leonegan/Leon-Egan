@@ -11,6 +11,14 @@ track plays through a **club sound system** with a **real crowd** around you:
 - **Crowd size** 200–1,500 people. **Hype** from polite to chaos.
 - **Club System** – sub weight, PA punch, wall slaps and room, heard from the dancefloor.
 - **Live club screen** – stick-figure crowd (no faces) dancing to your beat under club lights, lasers and strobes. Claps in the build, jumps on the drop.
+- **Venues** – Club, Warehouse, Festival Stage, Basement and **Smoking Area** (hear your
+  track through the wall; the door swings open now and then).
+- **Time of night** – 10 PM (filling up), 1 AM (peak), 4 AM (the die-hards). Works with every preset.
+- **ORIGINAL / IN VENUE** – flip to hear the difference.
+- **Reference track** – LOAD REF, then flip **YOUR TRACK / REFERENCE** to hear a pro track in the
+  same venue. Level-matched, with a side-by-side table: loudness, drop loudness, punch,
+  sub/low/mid/high/air balance, stereo width and a plain-English tip.
+- **Presets** – 7 factory presets plus your own (SAVE).
 - Real crowd recordings (CC0). See [CREDITS.md](CREDITS.md).
 
 ![Plugin screen](assets/screen.png)

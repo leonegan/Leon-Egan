@@ -69,6 +69,17 @@ int main (int argc, char** argv)
         proc.loadPreset (args[args.indexOf ("--preset") + 1]);
     setParam (proc, "trackVol", (float) opt ("--track-db", 0.0));
     setParam (proc, "sens", (float) opt ("--sens", 0.5));
+    setParam (proc, "time", (float) opt ("--time", 1));   // 0 = 10 PM, 1 = 1 AM, 2 = 4 AM
+    if (args.contains ("--ref"))
+    {
+        proc.loadReference (juce::File::getCurrentWorkingDirectory().getChildFile (args[args.indexOf ("--ref") + 1]), false);
+        if (auto r = proc.getReference())
+            std::printf ("reference: %s  loudness %.1f LU  drop %.1f LU  punch %.1f dB\n", r->name.toRawUTF8(),
+                         r->analysis.lufs, r->analysis.dropLufs, r->analysis.punch);
+        else
+            std::printf ("reference did not load\n");
+    }
+    const double refFrom = opt ("--play-ref-from", -1.0);
 
     const double buildStart = args.contains ("--build") ? args[args.indexOf ("--build") + 1].getDoubleValue() : -1;
     const double buildEnd   = args.contains ("--build") ? args[args.indexOf ("--build") + 2].getDoubleValue() : -1;
@@ -94,6 +105,7 @@ int main (int argc, char** argv)
         const int n = juce::jmin (block, len - pos);
         head.seconds = pos / sr;
         if (buildStart >= 0) setParam (proc, "build", (head.seconds >= buildStart && head.seconds < buildEnd) ? 1.0f : 0.0f);
+        if (refFrom >= 0) setParam (proc, "source", head.seconds >= refFrom ? 1.0f : 0.0f);
         if (dropAt >= 0) setParam (proc, "drop", (head.seconds >= dropAt && head.seconds < dropAt + 0.2) ? 1.0f : 0.0f);
 
         juce::AudioBuffer<float> view (audio.getArrayOfWritePointers(), 2, pos, n);
@@ -106,7 +118,10 @@ int main (int argc, char** argv)
                  << proc.uiStatus.load() << "," << juce::String (proc.uiIntensity.load(), 4) << ","
                  << juce::String (proc.uiEnergy.load(), 4) << "," << juce::String (proc.uiSinceDrop.load(), 3) << ","
                  << (int) proc.apvts.getRawParameterValue ("venue")->load() << ","
-                 << juce::String (proc.apvts.getRawParameterValue ("crowd")->load(), 3) << "\n";
+                 << juce::String (proc.apvts.getRawParameterValue ("crowd")->load()
+                                  * Venue::timeLook ((int) proc.apvts.getRawParameterValue ("time")->load()).fullness, 3) << ","
+                 << juce::String (proc.uiDoor.load(), 3) << ","
+                 << (int) proc.apvts.getRawParameterValue ("time")->load() << "\n";
         }
         const int st = proc.uiStatus.load();
         if (st != lastStatus)
@@ -115,6 +130,14 @@ int main (int argc, char** argv)
             std::printf ("%7.2fs  %s\n", head.seconds, names[st]);
             lastStatus = st;
         }
+    }
+
+    {
+        const auto own = proc.getOwnAnalysis();
+        if (own.valid)
+            std::printf ("your track: loudness %.1f LU  drop %.1f LU  punch %.1f dB  sub %.1f low %.1f mid %.1f high %.1f air %.1f  width %.0f%%  bass width %.0f%%\n",
+                         own.lufs, own.dropLufs, own.punch, own.bandDb[0], own.bandDb[1], own.bandDb[2], own.bandDb[3], own.bandDb[4],
+                         own.widthPct, own.bassWidthPct);
     }
 
     // Leave headroom without changing the balance

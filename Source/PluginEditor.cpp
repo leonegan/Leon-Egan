@@ -82,16 +82,22 @@ DropCrowdEditor::DropCrowdEditor (DropCrowdProcessor& p) : AudioProcessorEditor 
     size.slider.textFromValueFunction = [this] (double v)
     {
         const int venue = (int) proc.apvts.getRawParameterValue ("venue")->load();
-        const int ppl = (int) (std::round (Venue::people (venue, (float) v) / 10.0) * 10.0);
+        const int t = (int) proc.apvts.getRawParameterValue ("time")->load();
+        const float ppl0 = Venue::people (venue, (float) v) * Venue::timeLook (t).fullness;
+        const int ppl = (int) (std::round (ppl0 / 10.0) * 10.0);
         return juce::String (ppl).replace ("000", ",000") + " people";
     };
     size.slider.updateText();
 
     // Venue picker
-    venueBox.addItemList ({ "Club", "Warehouse", "Festival Stage", "Basement" }, 1);
+    venueBox.addItemList ({ "Club", "Warehouse", "Festival Stage", "Basement", "Smoking Area" }, 1);
     addAndMakeVisible (venueBox);
     venueAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, "venue", venueBox);
-    for (auto* l : { &venueLabel, &presetLabel })
+    timeBox.addItemList ({ "10 PM", "1 AM", "4 AM" }, 1);
+    addAndMakeVisible (timeBox);
+    timeAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, "time", timeBox);
+    timeLabel.setText ("TIME", juce::dontSendNotification);
+    for (auto* l : { &venueLabel, &presetLabel, &timeLabel })
     {
         l->setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
         l->setColour (juce::Label::textColourId, Colours::dim);
@@ -121,6 +127,24 @@ DropCrowdEditor::DropCrowdEditor (DropCrowdProcessor& p) : AudioProcessorEditor 
     addAndMakeVisible (originalBtn);
     addAndMakeVisible (inVenueBtn);
 
+    // YOUR TRACK / REFERENCE
+    auto* sourceParam = proc.apvts.getParameter ("source");
+    yourBtn.getProperties().set ("accent", (juce::int64) Colours::riding.getARGB());
+    refBtn.getProperties().set ("accent", (juce::int64) Colours::building.getARGB());
+    yourBtn.onClick = [sourceParam] { sourceParam->beginChangeGesture(); sourceParam->setValueNotifyingHost (0.0f); sourceParam->endChangeGesture(); };
+    refBtn.onClick  = [this, sourceParam]
+    {
+        if (proc.getReference() == nullptr && ! proc.referenceLoading.load()) { chooseReference(); return; }
+        sourceParam->beginChangeGesture(); sourceParam->setValueNotifyingHost (1.0f); sourceParam->endChangeGesture();
+    };
+    loadRefBtn.getProperties().set ("accent", (juce::int64) Colours::accent2.getARGB());
+    loadRefBtn.onClick = [this] { chooseReference(); };
+    remeasureBtn.getProperties().set ("accent", (juce::int64) Colours::dim.getARGB());
+    remeasureBtn.onClick = [this] { proc.resetOwnAnalysis(); };
+    for (auto* b : { &yourBtn, &refBtn, &loadRefBtn, &remeasureBtn }) addAndMakeVisible (*b);
+    addAndMakeVisible (matchToggle);
+    matchAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "match", matchToggle);
+
     auto* modeParam = proc.apvts.getParameter ("mode");
     for (auto* b : { &autoBtn, &manualBtn })
     {
@@ -146,14 +170,14 @@ DropCrowdEditor::DropCrowdEditor (DropCrowdProcessor& p) : AudioProcessorEditor 
     addAndMakeVisible (dropBtn);
 
     addAndMakeVisible (scene);
-    for (auto* c : { &venueBox, &presetBox })
+    for (auto* c : { &venueBox, &presetBox, &timeBox })
     {
         c->setColour (juce::ComboBox::backgroundColourId, Colours::panel.brighter (0.06f));
         c->setColour (juce::ComboBox::textColourId, Colours::text);
         c->setColour (juce::ComboBox::outlineColourId, Colours::accent2.withAlpha (0.6f));
         c->setColour (juce::ComboBox::arrowColourId, Colours::text);
     }
-    setSize (980, 780);
+    setSize (980, 920);
     startTimerHz (30);
 }
 
@@ -173,6 +197,24 @@ void DropCrowdEditor::refreshPresets()
         presetBox.addItem (names[i], i + 1);
     }
     presetBox.setText (proc.currentPreset, juce::dontSendNotification);
+}
+
+void DropCrowdEditor::chooseReference()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Pick a pro track to compare with",
+                                                   juce::File::getSpecialLocation (juce::File::userMusicDirectory),
+                                                   "*.wav;*.aif;*.aiff;*.mp3;*.flac;*.m4a;*.ogg");
+    juce::Component::SafePointer<DropCrowdEditor> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe] (const juce::FileChooser& fc)
+    {
+        if (safe == nullptr) return;
+        const auto f = fc.getResult();
+        if (! f.existsAsFile()) return;
+        safe->proc.loadReference (f, true);
+        auto* sp = safe->proc.apvts.getParameter ("source");
+        sp->beginChangeGesture(); sp->setValueNotifyingHost (1.0f); sp->endChangeGesture();
+    });
 }
 
 void DropCrowdEditor::askPresetName()
@@ -218,13 +260,20 @@ void DropCrowdEditor::timerCallback()
     originalBtn.setToggleState (! inVenue, juce::dontSendNotification);
     inVenueBtn.setToggleState (inVenue, juce::dontSendNotification);
     const int venueNow = (int) proc.apvts.getRawParameterValue ("venue")->load();
-    if (venueNow != lastVenue)
+    const int timeNow = (int) proc.apvts.getRawParameterValue ("time")->load();
+    if (venueNow != lastVenue || timeNow != lastTime)
     {
         lastVenue = venueNow;
+        lastTime = timeNow;
         size.slider.updateText();
         room.label.setText (venueNow == Venue::Festival ? "STAGE SYSTEM" : venueNow == Venue::Club ? "CLUB SYSTEM"
-                            : venueNow == Venue::Warehouse ? "RIG SYSTEM" : "ROOM SYSTEM", juce::dontSendNotification);
+                            : venueNow == Venue::Warehouse ? "RIG SYSTEM" : venueNow == Venue::SmokingArea ? "THROUGH THE WALL"
+                            : "ROOM SYSTEM", juce::dontSendNotification);
     }
+    const bool refOn = proc.apvts.getRawParameterValue ("source")->load() > 0.5f;
+    yourBtn.setToggleState (! refOn, juce::dontSendNotification);
+    refBtn.setToggleState (refOn, juce::dontSendNotification);
+    if (++compareTick >= 10) { compareTick = 0; repaint (compareArea); }
     if (presetBox.getText() != proc.currentPreset)
         presetBox.setText (proc.currentPreset, juce::dontSendNotification);
     CrowdScene::Frame fr;
@@ -233,8 +282,10 @@ void DropCrowdEditor::timerCallback()
     fr.intensity = proc.uiIntensity.load();
     fr.buildEnergy = proc.uiEnergy.load();
     fr.status = proc.uiStatus.load();
-    fr.crowd = proc.apvts.getRawParameterValue ("crowd")->load();
+    fr.crowd = proc.apvts.getRawParameterValue ("crowd")->load() * Venue::timeLook (timeNow).fullness;
     fr.venue = venueNow;
+    fr.timeOfNight = timeNow;
+    fr.door = proc.uiDoor.load();
     fr.sinceDrop = proc.uiSinceDrop.load();
     scene.setFrame (fr);
 
@@ -289,6 +340,124 @@ void DropCrowdEditor::paint (juce::Graphics& g)
     g.setColour (Colours::text);
     g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
     g.drawText ("CROWD ENERGY", meterArea.reduced (8, 0), juce::Justification::centredLeft);
+
+    paintCompare (g, compareArea);
+}
+
+void DropCrowdEditor::paintCompare (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    auto a = area.toFloat();
+    g.setColour (Colours::panel);
+    g.fillRoundedRectangle (a, 8.0f);
+
+    const auto own = proc.getOwnAnalysis();
+    const auto ref = proc.getReference();
+    const bool loading = proc.referenceLoading.load();
+
+    auto r = area.reduced (12, 8);
+    auto title = r.removeFromTop (20);
+    g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    g.setColour (Colours::text);
+    juce::String t = "YOUR TRACK  vs  REFERENCE";
+    if (ref != nullptr) t << ":  " << ref->name;
+    g.drawText (t, title.withTrimmedRight (130), juce::Justification::centredLeft);
+    g.setColour (Colours::dim);
+    g.setFont (juce::Font (juce::FontOptions (12.0f)));
+    const float matchDb = proc.uiRefGainDb.load();
+    if (ref != nullptr && std::abs (matchDb) > 0.05f && proc.apvts.getRawParameterValue ("match")->load() > 0.5f)
+        g.drawText ("ref level matched " + juce::String (matchDb, 1) + " dB", title.withTrimmedRight (130), juce::Justification::centredRight);
+
+    if (loading || ref == nullptr)
+    {
+        g.setColour (Colours::dim);
+        g.setFont (juce::Font (juce::FontOptions (15.0f)));
+        juce::String msg = loading ? "Loading reference track..."
+                         : proc.referenceError.isNotEmpty() ? proc.referenceError
+                         : "Press LOAD REF and pick a pro track. Then flip YOUR TRACK / REFERENCE to hear both in the venue.";
+        g.drawFittedText (msg, r, juce::Justification::centred, 2);
+        return;
+    }
+
+    // table: label column + 9 measures
+    const char* heads[] = { "LOUDNESS", "DROP", "PUNCH", "SUB", "LOW", "MID", "HIGH", "AIR", "WIDTH" };
+    const int cols = 9;
+    auto labelCol = r.removeFromLeft (70);
+    const float cw = (float) r.getWidth() / cols;
+    const int rowH = 18;
+    auto rowY = [&] (int row) { return r.getY() + row * rowH; };
+
+    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+    g.setColour (Colours::dim);
+    for (int c = 0; c < cols; ++c)
+        g.drawText (heads[c], juce::Rectangle<float> (r.getX() + c * cw, (float) rowY (0), cw, (float) rowH), juce::Justification::centred);
+
+    auto values = [] (const TrackAnalyzer::Results& x)
+    {
+        std::array<float, 9> v { x.lufs, x.dropLufs, x.punch, x.bandDb[0], x.bandDb[1], x.bandDb[2], x.bandDb[3], x.bandDb[4], x.widthPct };
+        return v;
+    };
+    auto fmt = [] (int c, float v)
+    {
+        if (c <= 1) return juce::String (v, 1) + " LU";
+        if (c == 8) return juce::String (juce::roundToInt (v)) + "%";
+        return juce::String (v, 1) + " dB";
+    };
+
+    const auto rv = values (ref->analysis);
+    const auto ov = values (own);
+    g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    g.setColour (Colours::riding);
+    g.drawText ("YOU", labelCol.withY (rowY (1)).withHeight (rowH), juce::Justification::centredLeft);
+    g.setColour (Colours::building);
+    g.drawText ("REF", labelCol.withY (rowY (2)).withHeight (rowH), juce::Justification::centredLeft);
+    g.setColour (Colours::dim);
+    g.drawText ("DIFF", labelCol.withY (rowY (3)).withHeight (rowH), juce::Justification::centredLeft);
+
+    g.setFont (juce::Font (juce::FontOptions (13.0f)));
+    for (int c = 0; c < cols; ++c)
+    {
+        auto cell = [&] (int row) { return juce::Rectangle<float> (r.getX() + c * cw, (float) rowY (row), cw, (float) rowH); };
+        g.setColour (Colours::text);
+        g.drawText (own.valid ? fmt (c, ov[(size_t) c]) : juce::String ("--"), cell (1), juce::Justification::centred);
+        g.drawText (ref->analysis.valid ? fmt (c, rv[(size_t) c]) : juce::String ("--"), cell (2), juce::Justification::centred);
+        if (own.valid && ref->analysis.valid)
+        {
+            const float d = ov[(size_t) c] - rv[(size_t) c];
+            const float warn = c == 8 ? 12.0f : 2.0f;
+            g.setColour (std::abs (d) < warn * 0.5f ? Colours::riding : std::abs (d) < warn ? Colours::building : Colours::accent);
+            g.drawText ((d >= 0 ? "+" : "") + (c == 8 ? juce::String (juce::roundToInt (d)) + "%" : juce::String (d, 1)),
+                        cell (3), juce::Justification::centred);
+        }
+    }
+
+    // one plain-English tip
+    juce::String tip;
+    if (! own.valid)
+        tip = "Switch to YOUR TRACK and play it through once to measure it (at least 6 seconds).";
+    else if (ref->analysis.valid)
+    {
+        int worst = -1; float worstD = 0.0f;
+        for (int b = 0; b < TrackAnalyzer::NumBands; ++b)
+        {
+            const float d = own.bandDb[(size_t) b] - ref->analysis.bandDb[(size_t) b];
+            if (std::abs (d) > std::abs (worstD)) { worstD = d; worst = b; }
+        }
+        if (own.bassWidthPct > 12.0f)
+            tip = "Your bass is wide in stereo. Club systems are mostly mono: keep everything under 150 Hz in the centre.";
+        else if (worst >= 0 && std::abs (worstD) >= 2.5f)
+            tip = juce::String ("Biggest difference: your ") + TrackAnalyzer::bandName (worst) + " is "
+                  + juce::String (std::abs (worstD), 1) + " dB " + (worstD > 0 ? "louder" : "quieter") + " than the reference.";
+        else if (own.dropLufs < ref->analysis.dropLufs - 3.0f)
+            tip = "Your tone is close. The reference is " + juce::String (ref->analysis.dropLufs - own.dropLufs, 1)
+                  + " dB louder on the drop: that is mostly mastering (limiter).";
+        else if (own.punch < ref->analysis.punch - 3.0f)
+            tip = "The reference hits harder (more punch). Try less limiting or a punchier kick.";
+        else
+            tip = "Close match! Your track sits right next to the reference.";
+    }
+    g.setColour (Colours::text);
+    g.setFont (juce::Font (juce::FontOptions (13.0f)));
+    g.drawFittedText (tip, juce::Rectangle<int> (r.getX() - 70, rowY (4) + 2, r.getWidth() + 70, rowH + 2), juce::Justification::centredLeft, 1);
 }
 
 void DropCrowdEditor::resized()
@@ -301,10 +470,14 @@ void DropCrowdEditor::resized()
     modeArea.removeFromLeft (4);
     manualBtn.setBounds (modeArea);
     header.removeFromRight (16);
-    auto vcol = header.removeFromLeft (180);
+    auto vcol = header.removeFromLeft (160);
     venueLabel.setBounds (vcol.removeFromTop (18));
     venueBox.setBounds (vcol.removeFromTop (34));
-    header.removeFromLeft (12);
+    header.removeFromLeft (8);
+    auto tcol = header.removeFromLeft (86);
+    timeLabel.setBounds (tcol.removeFromTop (18));
+    timeBox.setBounds (tcol.removeFromTop (34));
+    header.removeFromLeft (8);
     auto pcol = header;
     presetLabel.setBounds (pcol.removeFromTop (18));
     auto prow = pcol.removeFromTop (34);
@@ -313,18 +486,28 @@ void DropCrowdEditor::resized()
     presetBox.setBounds (prow);
 
     r.removeFromTop (10);
-    auto listen = r.removeFromTop (46);
-    auto lb = listen.withSizeKeepingCentre (420, 44);
-    originalBtn.setBounds (lb.removeFromLeft (208));
+    auto lb = r.removeFromTop (46).withSizeKeepingCentre (920, 44);
+    originalBtn.setBounds (lb.removeFromLeft (150));
     lb.removeFromLeft (4);
-    inVenueBtn.setBounds (lb);
+    inVenueBtn.setBounds (lb.removeFromLeft (150));
+    lb.removeFromLeft (26);
+    yourBtn.setBounds (lb.removeFromLeft (150));
+    lb.removeFromLeft (4);
+    refBtn.setBounds (lb.removeFromLeft (150));
+    lb.removeFromLeft (10);
+    loadRefBtn.setBounds (lb.removeFromLeft (130));
+    lb.removeFromLeft (10);
+    matchToggle.setBounds (lb);
     r.removeFromTop (10);
     scene.setBounds (r.removeFromTop (300));
     r.removeFromTop (10);
     statusArea = r.removeFromTop (38);
     r.removeFromTop (8);
     meterArea = r.removeFromTop (22);
-    r.removeFromTop (14);
+    r.removeFromTop (10);
+    compareArea = r.removeFromTop (124);
+    remeasureBtn.setBounds (compareArea.getRight() - 128, compareArea.getY() + 6, 118, 24);
+    r.removeFromTop (12);
 
     auto buttons = r.removeFromBottom (64);
     r.removeFromBottom (6);

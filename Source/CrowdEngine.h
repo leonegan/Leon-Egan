@@ -19,6 +19,9 @@ public:
         int venue = Venue::Club;
         float hype = 0.6f;          // 0..1
         bool clapsOnBeat = true;
+        float chatter = 1.0f;       // time of night: how much talking
+        float whistles = 1.0f;      // time of night: screams / whistles
+        float door = 0.0f;          // smoking area: 0 door shut .. 1 open
     };
 
     explicit CrowdEngine (const SampleLibrary& lib) : library (lib) {}
@@ -88,6 +91,7 @@ private:
     juce::AudioBuffer<float> busBuf;   // 6 channels: close L/R, mid L/R, far L/R
     juce::dsp::Reverb midVerb, farVerb;
     juce::dsp::StateVariableTPTFilter<float> farLowpass, closeHighpass;
+    juce::dsp::StateVariableTPTFilter<float> wallA, wallB;   // smoking area: the crowd inside, through the wall
 
     float buildEnergy = 0.0f;
     bool riding = false;
