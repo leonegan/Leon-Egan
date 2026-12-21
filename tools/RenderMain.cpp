@@ -1,6 +1,6 @@
 // Offline renderer: runs a WAV through DropCrowd exactly as a DAW would.
 // Usage: DropCrowdRender in.wav out.wav [--bpm 128] [--mode auto|manual]
-//        [--size 600] [--hype 0.65] [--room 0.6] [--crowd-db -6]
+//        [--venue 0-3] [--crowd 0..1] [--original] [--hype 0.65] [--room 0.6] [--crowd-db -6]
 //        [--build START END] [--drop TIME]   (manual button presses, seconds)
 #include "../Source/PluginProcessor.h"
 
@@ -59,10 +59,14 @@ int main (int argc, char** argv)
 
     const bool manual = args.contains ("--mode") && args[args.indexOf ("--mode") + 1] == "manual";
     setParam (proc, "mode", manual ? 1.0f : 0.0f);
-    setParam (proc, "size", (float) opt ("--size", 600));
+    setParam (proc, "crowd", (float) opt ("--crowd", 0.3));
+    setParam (proc, "venue", (float) opt ("--venue", 0));
+    setParam (proc, "listen", args.contains ("--original") ? 0.0f : 1.0f);
     setParam (proc, "hype", (float) opt ("--hype", 0.65));
     setParam (proc, "room", (float) opt ("--room", 0.6));
     setParam (proc, "crowdVol", (float) opt ("--crowd-db", -6.0));
+    if (args.contains ("--preset"))
+        proc.loadPreset (args[args.indexOf ("--preset") + 1]);
     setParam (proc, "trackVol", (float) opt ("--track-db", 0.0));
     setParam (proc, "sens", (float) opt ("--sens", 0.5));
 
@@ -100,7 +104,9 @@ int main (int argc, char** argv)
             nextFrame += 1.0 / 30.0;
             *csv << juce::String (head.seconds, 4) << "," << juce::String (proc.uiBeat.load(), 4) << ","
                  << proc.uiStatus.load() << "," << juce::String (proc.uiIntensity.load(), 4) << ","
-                 << juce::String (proc.uiEnergy.load(), 4) << "," << juce::String (proc.uiSinceDrop.load(), 3) << "\n";
+                 << juce::String (proc.uiEnergy.load(), 4) << "," << juce::String (proc.uiSinceDrop.load(), 3) << ","
+                 << (int) proc.apvts.getRawParameterValue ("venue")->load() << ","
+                 << juce::String (proc.apvts.getRawParameterValue ("crowd")->load(), 3) << "\n";
         }
         const int st = proc.uiStatus.load();
         if (st != lastStatus)

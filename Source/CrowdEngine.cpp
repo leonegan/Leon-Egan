@@ -18,16 +18,11 @@ void CrowdEngine::prepare (double sampleRate, int maxBlock)
     midVerb.prepare (spec);
     farVerb.prepare (spec);
 
-    juce::dsp::Reverb::Parameters mp;     // club room, near-ish
-    mp.roomSize = 0.45f; mp.damping = 0.55f; mp.wetLevel = 0.30f; mp.dryLevel = 0.75f; mp.width = 1.0f;
-    midVerb.setParameters (mp);
-    juce::dsp::Reverb::Parameters fp;     // back of the club, mostly reflections
-    fp.roomSize = 0.72f; fp.damping = 0.65f; fp.wetLevel = 0.75f; fp.dryLevel = 0.30f; fp.width = 1.0f;
-    farVerb.setParameters (fp);
 
     farLowpass.prepare (spec);
     farLowpass.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
-    farLowpass.setCutoffFrequency (3200.0f);
+    currentVenue = -1;
+    applyVenue (settings.venue);
     closeHighpass.prepare (spec);
     closeHighpass.setType (juce::dsp::StateVariableTPTFilterType::highpass);
     closeHighpass.setCutoffFrequency (110.0f);
@@ -42,6 +37,37 @@ void CrowdEngine::prepare (double sampleRate, int maxBlock)
     pendingBurst.clear();
     pendingBurst.reserve (64);
     reset();
+}
+
+void CrowdEngine::applyVenue (int v)
+{
+    if (v == currentVenue) return;
+    currentVenue = v;
+    juce::dsp::Reverb::Parameters mp, fp;
+    mp.width = fp.width = 1.0f;
+    float farCut = 3200.0f;
+    switch (v)
+    {
+        case Venue::Warehouse:   // concrete: long and bright
+            mp.roomSize = 0.80f; mp.damping = 0.30f; mp.wetLevel = 0.42f; mp.dryLevel = 0.65f;
+            fp.roomSize = 0.92f; fp.damping = 0.30f; fp.wetLevel = 0.85f; fp.dryLevel = 0.20f;
+            farCut = 4000.0f; venueScale = 1.25f; break;
+        case Venue::Festival:    // open air: almost no room, lots of distance
+            mp.roomSize = 0.30f; mp.damping = 0.70f; mp.wetLevel = 0.08f; mp.dryLevel = 0.90f;
+            fp.roomSize = 0.40f; fp.damping = 0.80f; fp.wetLevel = 0.18f; fp.dryLevel = 0.80f;
+            farCut = 2200.0f; venueScale = 1.5f; break;
+        case Venue::Basement:    // low ceiling: short, thick, everyone is close
+            mp.roomSize = 0.25f; mp.damping = 0.75f; mp.wetLevel = 0.35f; mp.dryLevel = 0.85f;
+            fp.roomSize = 0.35f; fp.damping = 0.80f; fp.wetLevel = 0.55f; fp.dryLevel = 0.50f;
+            farCut = 2600.0f; venueScale = 0.8f; break;
+        default:                 // club
+            mp.roomSize = 0.45f; mp.damping = 0.55f; mp.wetLevel = 0.30f; mp.dryLevel = 0.75f;
+            fp.roomSize = 0.72f; fp.damping = 0.65f; fp.wetLevel = 0.75f; fp.dryLevel = 0.30f;
+            venueScale = 1.0f; break;
+    }
+    midVerb.setParameters (mp);
+    farVerb.setParameters (fp);
+    farLowpass.setCutoffFrequency (farCut);
 }
 
 void CrowdEngine::reset()
@@ -66,7 +92,7 @@ void CrowdEngine::triggerDrop()
     sinceDrop = 0.0;
     intensity = juce::jmax (intensity, 0.85f);
 
-    const float s = (settings.crowdSize - 200.0f) / 1300.0f;
+    const float s = settings.crowd;
     const int n = juce::jlimit (2, 16, (int) (3 + 6 * s + 4 * settings.hype));
     pendingBurst.clear();
     for (int i = 0; i < n; ++i)
@@ -126,7 +152,7 @@ int CrowdEngine::startVoice (SampleLibrary::Category cat, int bus, float gain, f
 
 void CrowdEngine::updateLayers (int numSamples)
 {
-    const float s = (settings.crowdSize - 200.0f) / 1300.0f;
+    const float s = settings.crowd;
     const float I = intensity;
 
     for (size_t li = 0; li < layers.size(); ++li)
@@ -136,8 +162,8 @@ void CrowdEngine::updateLayers (int numSamples)
         {
             case 0: L.target = (0.14f + 0.14f * s) * (1.0f - 0.45f * I); break;                 // far chatter
             case 1: L.target = (0.10f + 0.04f * s) * (1.0f - 0.65f * I); break;                 // mid chatter
-            case 2: L.target = smoothstep (0.18f, 0.85f, I) * (0.45f + 0.45f * s); break;       // far roar
-            case 3: L.target = smoothstep (0.45f, 1.0f, I) * (0.45f + 0.35f * s); break;        // mid roar
+            case 2: L.target = smoothstep (0.18f, 0.85f, I) * (0.45f + 0.45f * s) * venueScale; break;       // far roar
+            case 3: L.target = smoothstep (0.45f, 1.0f, I) * (0.45f + 0.35f * s) * venueScale; break;        // mid roar
             case 4: L.target = 0.35f * dropBoost * settings.hype + 0.12f * buildEnergy; break;  // applause
             default: break;
         }
@@ -178,10 +204,10 @@ void CrowdEngine::updateLayers (int numSamples)
 
 void CrowdEngine::scheduleOneShots (int numSamples)
 {
-    const float s = (settings.crowdSize - 200.0f) / 1300.0f;
+    const float s = settings.crowd;
     const float I = intensity;
     const float dt = (float) numSamples / (float) sr;
-    const float perSecond = (0.08f + 1.2f * I * I) * (0.6f + 0.8f * s) * (0.4f + 0.8f * settings.hype);
+    const float perSecond = (0.08f + 1.2f * I * I) * (0.6f + 0.8f * s) * (0.4f + 0.8f * settings.hype) * venueScale;
     float expected = perSecond * dt;
 
     while (expected > 0.0f)
@@ -202,7 +228,7 @@ void CrowdEngine::scheduleOneShots (int numSamples)
 
 void CrowdEngine::fireClaps (int offset)
 {
-    const float s = (settings.crowdSize - 200.0f) / 1300.0f;
+    const float s = settings.crowd;
     const float amount = juce::jlimit (0.0f, 1.0f, (buildEnergy - 0.2f) / 0.5f);
     const int n = (int) ((5.0f + 20.0f * s) * amount);
     for (int i = 0; i < n; ++i)

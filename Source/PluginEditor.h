@@ -52,6 +52,14 @@ private:
 
     Knob size, hype, sens, room, crowdVol, trackVol;
     juce::TextButton autoBtn { "AUTO" }, manualBtn { "MANUAL" };
+    juce::TextButton originalBtn { "ORIGINAL" }, inVenueBtn { "IN VENUE" };
+    juce::ComboBox venueBox, presetBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> venueAtt;
+    juce::TextButton saveBtn { "SAVE" };
+    juce::Label venueLabel, presetLabel;
+    void refreshPresets();
+    void askPresetName();
+    int lastVenue = -1;
     juce::ToggleButton claps { "Claps on beat" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> clapsAtt;
     HoldButton buildBtn, dropBtn;
@@ -61,6 +69,7 @@ private:
     juce::Rectangle<int> statusArea, meterArea;
     CrowdScene scene;
     double sceneClock = 0.0;
+    juce::Rectangle<int> listenLabelArea;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DropCrowdEditor)
 };

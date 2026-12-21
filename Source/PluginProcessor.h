@@ -64,6 +64,15 @@ public:
     int getSampleCounts (int cat) const { return shared->library.count ((SampleLibrary::Category) cat); }
     int getUserSampleCount() const { return shared->userSamplesLoaded; }
 
+    // Presets: factory ones first, then the user's own (~/Music/DropCrowd/Presets)
+    juce::StringArray getPresetNames() const;
+    int getNumFactoryPresets() const;
+    void loadPreset (const juce::String& name);
+    bool saveUserPreset (const juce::String& name);
+    static juce::File getUserPresetFolder();
+    juce::String currentPreset { "Club Night" };
+    void setParam (const juce::String& id, float plainValue);
+
     // For tests / the offline renderer: force a drop or hold build from code
     void setManualBuild (bool b) { apvts.getParameter ("build")->setValueNotifyingHost (b ? 1.0f : 0.0f); }
 
@@ -72,7 +81,8 @@ private:
     DropDetector detector;
     CrowdEngine crowd;
 
-    juce::AudioBuffer<float> crowdBuf;
+    juce::AudioBuffer<float> crowdBuf, dryBuf;
+    juce::SmoothedValue<float> venueMix;
     ClubSystem club;
     juce::dsp::Limiter<float> limiter;
     juce::SmoothedValue<float> trackGain, crowdGain, roomAmt;
@@ -87,6 +97,8 @@ private:
 
     std::atomic<float>* pMode = nullptr;
     std::atomic<float>* pSize = nullptr;
+    std::atomic<float>* pVenue = nullptr;
+    std::atomic<float>* pListen = nullptr;
     std::atomic<float>* pHype = nullptr;
     std::atomic<float>* pSens = nullptr;
     std::atomic<float>* pRoom = nullptr;

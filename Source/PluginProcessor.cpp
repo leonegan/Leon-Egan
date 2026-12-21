@@ -9,7 +9,9 @@ DropCrowdProcessor::DropCrowdProcessor()
       crowd (shared->library)
 {
     pMode     = apvts.getRawParameterValue ("mode");
-    pSize     = apvts.getRawParameterValue ("size");
+    pSize     = apvts.getRawParameterValue ("crowd");
+    pVenue    = apvts.getRawParameterValue ("venue");
+    pListen   = apvts.getRawParameterValue ("listen");
     pHype     = apvts.getRawParameterValue ("hype");
     pSens     = apvts.getRawParameterValue ("sens");
     pRoom     = apvts.getRawParameterValue ("room");
@@ -28,8 +30,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout DropCrowdProcessor::createLa
     auto db = AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return v <= -59.9f ? String ("-inf") : String (v, 1) + " dB"; });
 
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Mode", StringArray { "Auto", "Manual" }, 0));
-    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "size", 1 }, "Crowd Size", NormalisableRange<float> (200.0f, 1500.0f, 10.0f), 600.0f,
-                                                 AudioParameterFloatAttributes().withLabel ("people")));
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "venue", 1 }, "Venue",
+                                                  StringArray { "Club", "Warehouse", "Festival Stage", "Basement" }, 0));
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "listen", 1 }, "Listen",
+                                                  StringArray { "Original", "In Venue" }, 1));
+    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "crowd", 1 }, "Crowd Size", NormalisableRange<float> (0.0f, 1.0f), 0.3f, pct));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "hype", 1 }, "Hype", NormalisableRange<float> (0.0f, 1.0f), 0.65f, pct));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "sens", 1 }, "Sensitivity", NormalisableRange<float> (0.0f, 1.0f), 0.5f, pct));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "room", 1 }, "Club System", NormalisableRange<float> (0.0f, 1.0f), 0.6f, pct));
@@ -54,6 +59,9 @@ void DropCrowdProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     detector.prepare (sampleRate);
     crowd.prepare (sampleRate, samplesPerBlock);
     crowdBuf.setSize (2, samplesPerBlock);
+    dryBuf.setSize (2, samplesPerBlock);
+    venueMix.reset (sampleRate, 0.03);
+    venueMix.setCurrentAndTargetValue (pListen->load() > 0.5f ? 1.0f : 0.0f);
 
     club.prepare (sampleRate, samplesPerBlock);
     club.ensureSize (samplesPerBlock);
@@ -78,8 +86,12 @@ void DropCrowdProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     if (crowdBuf.getNumSamples() < n)   // host sent a bigger block than promised
     {
         crowdBuf.setSize (2, n, false, false, true);
+        dryBuf.setSize (2, n, false, false, true);
         club.ensureSize (n);
     }
+
+    for (int ch = 0; ch < 2; ++ch)
+        dryBuf.copyFrom (ch, 0, buffer, juce::jmin (ch, numCh - 1), 0, n);
 
     const double dt = n / sr;
     clock += dt;
@@ -129,7 +141,10 @@ void DropCrowdProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     }
 
     CrowdEngine::Settings cs;
-    cs.crowdSize = pSize->load();
+    const int venue = juce::jlimit (0, Venue::NumVenues - 1, (int) pVenue->load());
+    cs.crowd = pSize->load();
+    cs.venue = venue;
+    club.setVenue (venue);
     cs.hype = pHype->load();
     cs.clapsOnBeat = pClaps->load() > 0.5f;
     crowd.setSettings (cs);
@@ -170,6 +185,16 @@ void DropCrowdProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         limiter.process (juce::dsp::ProcessContextReplacing<float> (block));
     }
 
+    // ORIGINAL / IN VENUE: crossfade to the untouched track (everything keeps running underneath)
+    venueMix.setTargetValue (pListen->load() > 0.5f ? 1.0f : 0.0f);
+    if (venueMix.isSmoothing() || venueMix.getTargetValue() < 0.5f)
+        for (int i = 0; i < n; ++i)
+        {
+            const float w = venueMix.getNextValue();
+            for (int ch = 0; ch < numCh; ++ch)
+                buffer.setSample (ch, i, dryBuf.getSample (juce::jmin (ch, 1), i) * (1.0f - w) + buffer.getSample (ch, i) * w);
+        }
+
     // ---- status for the screen ----
     Status st = Status::Idle;
     if (clock < dropFlashUntil) st = Status::Drop;
@@ -181,6 +206,101 @@ void DropCrowdProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     freeBeat += dt * bpm / 60.0;
     uiBeat.store (hasPpq && hostPlaying ? ppq : freeBeat);
     uiSinceDrop.store ((float) juce::jmin (99.0, clock - lastDropClock));
+}
+
+//==============================================================================
+namespace
+{
+    struct FactoryPreset { const char* name; int venue; float crowd, hype, sens, room, crowdVol; };
+    const FactoryPreset factoryPresets[] = {
+        { "Club Night",              Venue::Club,      0.35f, 0.65f, 0.5f, 0.60f, -6.0f },
+        { "Packed Club",             Venue::Club,      0.90f, 0.85f, 0.5f, 0.65f, -4.0f },
+        { "Sweaty Basement",         Venue::Basement,  0.85f, 0.90f, 0.5f, 0.75f, -4.0f },
+        { "Warehouse Rave",          Venue::Warehouse, 0.65f, 0.85f, 0.5f, 0.70f, -5.0f },
+        { "Festival Main Stage",     Venue::Festival,  0.75f, 0.85f, 0.5f, 0.70f, -4.0f },
+        { "Festival Sunset (chill)", Venue::Festival,  0.40f, 0.40f, 0.5f, 0.55f, -8.0f },
+    };
+    constexpr int numFactory = (int) (sizeof (factoryPresets) / sizeof (factoryPresets[0]));
+}
+
+juce::File DropCrowdProcessor::getUserPresetFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userMusicDirectory)
+        .getChildFile ("DropCrowd").getChildFile ("Presets");
+}
+
+juce::StringArray DropCrowdProcessor::getPresetNames() const
+{
+    juce::StringArray names;
+    for (auto& p : factoryPresets) names.add (p.name);
+    for (auto& f : getUserPresetFolder().findChildFiles (juce::File::findFiles, false, "*.dcpreset"))
+        names.add (f.getFileNameWithoutExtension());
+    return names;
+}
+
+int DropCrowdProcessor::getNumFactoryPresets() const { return numFactory; }
+
+void DropCrowdProcessor::setParam (const juce::String& id, float plainValue)
+{
+    if (auto* p = apvts.getParameter (id))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (plainValue));
+        p->endChangeGesture();
+    }
+}
+
+void DropCrowdProcessor::loadPreset (const juce::String& name)
+{
+    for (auto& p : factoryPresets)
+        if (name == p.name)
+        {
+            setParam ("venue", (float) p.venue);
+            setParam ("crowd", p.crowd);
+            setParam ("hype", p.hype);
+            setParam ("sens", p.sens);
+            setParam ("room", p.room);
+            setParam ("crowdVol", p.crowdVol);
+            currentPreset = name;
+            return;
+        }
+
+    auto file = getUserPresetFolder().getChildFile (name + ".dcpreset");
+    if (auto xml = juce::XmlDocument::parse (file))
+    {
+        for (auto* e : xml->getChildIterator())
+            if (e->hasTagName ("PARAM"))
+            {
+                const auto id = e->getStringAttribute ("id");
+                if (id == "build" || id == "drop") continue;
+                if (auto* p = apvts.getParameter (id))
+                {
+                    p->beginChangeGesture();
+                    p->setValueNotifyingHost ((float) e->getDoubleAttribute ("value"));   // stored 0..1
+                    p->endChangeGesture();
+                }
+            }
+        currentPreset = name;
+    }
+}
+
+bool DropCrowdProcessor::saveUserPreset (const juce::String& rawName)
+{
+    const auto name = juce::File::createLegalFileName (rawName.trim());
+    if (name.isEmpty()) return false;
+    auto folder = getUserPresetFolder();
+    folder.createDirectory();
+    juce::XmlElement xml ("DropCrowdPreset");
+    for (auto* p : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+        {
+            if (rp->getParameterID() == "build" || rp->getParameterID() == "drop") continue;
+            auto* e = xml.createNewChildElement ("PARAM");
+            e->setAttribute ("id", rp->getParameterID());
+            e->setAttribute ("value", rp->getValue());
+        }
+    currentPreset = name;
+    return xml.writeTo (folder.getChildFile (name + ".dcpreset"));
 }
 
 juce::AudioProcessorEditor* DropCrowdProcessor::createEditor()

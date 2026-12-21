@@ -16,13 +16,15 @@ int main (int argc, char** argv)
     const juce::File out = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "scene");
     out.createDirectory();
     CrowdScene scene;
+    // venue from env var DC_VENUE (0 club, 1 warehouse, 2 festival, 3 basement)
+    const int venue = juce::SystemStats::getEnvironmentVariable ("DC_VENUE", "0").getIntValue();
 
     // Mode 2: render frames from a state CSV written by DropCrowdRender --state-csv
     if (argc > 3 && juce::String (argv[2]) == "--from-csv")
     {
         juce::StringArray lines;
         juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]).readLines (lines);
-        const float size = argc > 4 ? (float) juce::String (argv[4]).getDoubleValue() : 900.0f;
+        const float size = argc > 4 ? (float) juce::String (argv[4]).getDoubleValue() : 0.6f;
         int idx = 0;
         for (auto& line : lines)
         {
@@ -31,7 +33,8 @@ int main (int argc, char** argv)
             CrowdScene::Frame f;
             f.timeSec = v[0].getDoubleValue(); f.beat = v[1].getDoubleValue(); f.status = v[2].getIntValue();
             f.intensity = (float) v[3].getDoubleValue(); f.buildEnergy = (float) v[4].getDoubleValue();
-            f.sinceDrop = (float) v[5].getDoubleValue(); f.crowdSize = size;
+            f.sinceDrop = (float) v[5].getDoubleValue(); f.crowd = size; f.venue = venue;
+            if (v.size() >= 8) { f.venue = v[6].getIntValue(); f.crowd = (float) v[7].getDoubleValue(); }
             juce::Image img (juce::Image::RGB, 820, 290, true);
             juce::Graphics g (img);
             scene.paintScene (g, img.getBounds().toFloat(), f);
@@ -53,7 +56,7 @@ int main (int argc, char** argv)
         juce::Graphics g (img);
         CrowdScene::Frame f;
         f.timeSec = s.beat * 0.47; f.beat = s.beat; f.status = s.status;
-        f.intensity = s.intensity; f.buildEnergy = s.energy; f.sinceDrop = s.sinceDrop; f.crowdSize = 900;
+        f.intensity = s.intensity; f.buildEnergy = s.energy; f.sinceDrop = s.sinceDrop; f.crowd = 0.6f; f.venue = venue;
         scene.paintScene (g, img.getBounds().toFloat(), f);
         save (img, out.getChildFile (juce::String (s.name) + ".png"));
     }
@@ -66,7 +69,7 @@ int main (int argc, char** argv)
         const double t = i / 30.0;
         const double bpm = 128.0;
         CrowdScene::Frame f;
-        f.timeSec = t; f.beat = t * bpm / 60.0; f.crowdSize = 900;
+        f.timeSec = t; f.beat = t * bpm / 60.0; f.crowd = 0.6f; f.venue = venue;
         const double dropT = 8.0;
         if (t < dropT) { f.status = t > 1.0 ? 1 : 0; f.buildEnergy = (float) juce::jlimit (0.0, 1.0, (t - 1.0) / 7.0); f.intensity = 0.15f + 0.4f * f.buildEnergy; }
         else { f.sinceDrop = (float) (t - dropT); f.status = f.sinceDrop < 2.0f ? 2 : 3; f.intensity = (float) juce::jmax (0.7, 1.0 - (t - dropT - 1.8) / 10.0); }
@@ -81,7 +84,7 @@ int main (int argc, char** argv)
         juce::Image img (juce::Image::RGB, 1500, 1500, true);
         juce::Graphics g (img);
         CrowdScene::Frame f;
-        f.timeSec = 31.0; f.beat = 80.45; f.status = 2; f.intensity = 1.0f; f.sinceDrop = 1.2f; f.crowdSize = 1500;
+        f.timeSec = 31.0; f.beat = 80.45; f.status = 2; f.intensity = 1.0f; f.sinceDrop = 1.2f; f.crowd = 1.0f; f.venue = venue;
         g.fillAll (juce::Colours::black);
         scene.paintScene (g, { 0.0f, 260.0f, 1500.0f, 1240.0f }, f);
         juce::ColourGradient top (juce::Colours::black, 0, 0, juce::Colours::transparentBlack, 0, 520, false);

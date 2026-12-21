@@ -73,13 +73,53 @@ DropCrowdEditor::DropCrowdEditor (DropCrowdProcessor& p) : AudioProcessorEditor 
 {
     setLookAndFeel (&look);
 
-    setupKnob (size, "size", "CROWD SIZE");
+    setupKnob (size, "crowd", "CROWD SIZE");
     setupKnob (hype, "hype", "HYPE");
     setupKnob (sens, "sens", "SENSITIVITY");
     setupKnob (room, "room", "CLUB SYSTEM");
     setupKnob (crowdVol, "crowdVol", "CROWD VOL");
     setupKnob (trackVol, "trackVol", "TRACK VOL");
-    size.slider.setTextValueSuffix (" people");
+    size.slider.textFromValueFunction = [this] (double v)
+    {
+        const int venue = (int) proc.apvts.getRawParameterValue ("venue")->load();
+        const int ppl = (int) (std::round (Venue::people (venue, (float) v) / 10.0) * 10.0);
+        return juce::String (ppl).replace ("000", ",000") + " people";
+    };
+    size.slider.updateText();
+
+    // Venue picker
+    venueBox.addItemList ({ "Club", "Warehouse", "Festival Stage", "Basement" }, 1);
+    addAndMakeVisible (venueBox);
+    venueAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, "venue", venueBox);
+    for (auto* l : { &venueLabel, &presetLabel })
+    {
+        l->setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+        l->setColour (juce::Label::textColourId, Colours::dim);
+        addAndMakeVisible (*l);
+    }
+    venueLabel.setText ("VENUE", juce::dontSendNotification);
+    presetLabel.setText ("PRESET", juce::dontSendNotification);
+
+    // Presets
+    addAndMakeVisible (presetBox);
+    presetBox.onChange = [this]
+    {
+        const auto name = presetBox.getText();
+        if (name.isNotEmpty() && name != proc.currentPreset) proc.loadPreset (name);
+    };
+    refreshPresets();
+    saveBtn.getProperties().set ("accent", (juce::int64) Colours::riding.getARGB());
+    saveBtn.onClick = [this] { askPresetName(); };
+    addAndMakeVisible (saveBtn);
+
+    // ORIGINAL / IN VENUE
+    auto* listenParam = proc.apvts.getParameter ("listen");
+    originalBtn.getProperties().set ("accent", (juce::int64) Colours::dim.getARGB());
+    inVenueBtn.getProperties().set ("accent", (juce::int64) Colours::accent.getARGB());
+    originalBtn.onClick = [listenParam] { listenParam->beginChangeGesture(); listenParam->setValueNotifyingHost (0.0f); listenParam->endChangeGesture(); };
+    inVenueBtn.onClick  = [listenParam] { listenParam->beginChangeGesture(); listenParam->setValueNotifyingHost (1.0f); listenParam->endChangeGesture(); };
+    addAndMakeVisible (originalBtn);
+    addAndMakeVisible (inVenueBtn);
 
     auto* modeParam = proc.apvts.getParameter ("mode");
     for (auto* b : { &autoBtn, &manualBtn })
@@ -106,13 +146,50 @@ DropCrowdEditor::DropCrowdEditor (DropCrowdProcessor& p) : AudioProcessorEditor 
     addAndMakeVisible (dropBtn);
 
     addAndMakeVisible (scene);
-    setSize (860, 720);
-    startTimerHz (60);
+    for (auto* c : { &venueBox, &presetBox })
+    {
+        c->setColour (juce::ComboBox::backgroundColourId, Colours::panel.brighter (0.06f));
+        c->setColour (juce::ComboBox::textColourId, Colours::text);
+        c->setColour (juce::ComboBox::outlineColourId, Colours::accent2.withAlpha (0.6f));
+        c->setColour (juce::ComboBox::arrowColourId, Colours::text);
+    }
+    setSize (980, 780);
+    startTimerHz (30);
 }
 
 DropCrowdEditor::~DropCrowdEditor()
 {
     setLookAndFeel (nullptr);
+}
+
+void DropCrowdEditor::refreshPresets()
+{
+    presetBox.clear (juce::dontSendNotification);
+    const auto names = proc.getPresetNames();
+    const int nf = proc.getNumFactoryPresets();
+    for (int i = 0; i < names.size(); ++i)
+    {
+        if (i == nf) presetBox.addSectionHeading ("MY PRESETS");
+        presetBox.addItem (names[i], i + 1);
+    }
+    presetBox.setText (proc.currentPreset, juce::dontSendNotification);
+}
+
+void DropCrowdEditor::askPresetName()
+{
+    auto* w = new juce::AlertWindow ("Save preset", "Name your preset:", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("name", proc.currentPreset + " (mine)");
+    w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<DropCrowdEditor> safe (this);
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result)
+    {
+        if (result == 1 && safe != nullptr)
+        {
+            safe->proc.saveUserPreset (w->getTextEditorContents ("name"));
+            safe->refreshPresets();
+        }
+    }), true);
 }
 
 void DropCrowdEditor::setupKnob (Knob& k, const juce::String& id, const juce::String& title)
@@ -136,14 +213,28 @@ void DropCrowdEditor::timerCallback()
     manualBtn.setToggleState (manual, juce::dontSendNotification);
     sens.slider.setEnabled (! manual);
 
-    sceneClock += 1.0 / 60.0;
+    sceneClock += 1.0 / 30.0;
+    const bool inVenue = proc.apvts.getRawParameterValue ("listen")->load() > 0.5f;
+    originalBtn.setToggleState (! inVenue, juce::dontSendNotification);
+    inVenueBtn.setToggleState (inVenue, juce::dontSendNotification);
+    const int venueNow = (int) proc.apvts.getRawParameterValue ("venue")->load();
+    if (venueNow != lastVenue)
+    {
+        lastVenue = venueNow;
+        size.slider.updateText();
+        room.label.setText (venueNow == Venue::Festival ? "STAGE SYSTEM" : venueNow == Venue::Club ? "CLUB SYSTEM"
+                            : venueNow == Venue::Warehouse ? "RIG SYSTEM" : "ROOM SYSTEM", juce::dontSendNotification);
+    }
+    if (presetBox.getText() != proc.currentPreset)
+        presetBox.setText (proc.currentPreset, juce::dontSendNotification);
     CrowdScene::Frame fr;
     fr.timeSec = sceneClock;
     fr.beat = proc.uiBeat.load();
     fr.intensity = proc.uiIntensity.load();
     fr.buildEnergy = proc.uiEnergy.load();
     fr.status = proc.uiStatus.load();
-    fr.crowdSize = proc.apvts.getRawParameterValue ("size")->load();
+    fr.crowd = proc.apvts.getRawParameterValue ("crowd")->load();
+    fr.venue = venueNow;
     fr.sinceDrop = proc.uiSinceDrop.load();
     scene.setFrame (fr);
 
@@ -204,13 +295,31 @@ void DropCrowdEditor::resized()
 {
     auto r = getLocalBounds().reduced (20);
     auto header = r.removeFromTop (60);
-    auto modeArea = header.removeFromRight (260).withSizeKeepingCentre (260, 40);
-    autoBtn.setBounds (modeArea.removeFromLeft (128));
+    header.removeFromLeft (240);   // title
+    auto modeArea = header.removeFromRight (210).withSizeKeepingCentre (210, 38);
+    autoBtn.setBounds (modeArea.removeFromLeft (103));
     modeArea.removeFromLeft (4);
     manualBtn.setBounds (modeArea);
+    header.removeFromRight (16);
+    auto vcol = header.removeFromLeft (180);
+    venueLabel.setBounds (vcol.removeFromTop (18));
+    venueBox.setBounds (vcol.removeFromTop (34));
+    header.removeFromLeft (12);
+    auto pcol = header;
+    presetLabel.setBounds (pcol.removeFromTop (18));
+    auto prow = pcol.removeFromTop (34);
+    saveBtn.setBounds (prow.removeFromRight (70));
+    prow.removeFromRight (6);
+    presetBox.setBounds (prow);
 
-    r.removeFromTop (8);
-    scene.setBounds (r.removeFromTop (290));
+    r.removeFromTop (10);
+    auto listen = r.removeFromTop (46);
+    auto lb = listen.withSizeKeepingCentre (420, 44);
+    originalBtn.setBounds (lb.removeFromLeft (208));
+    lb.removeFromLeft (4);
+    inVenueBtn.setBounds (lb);
+    r.removeFromTop (10);
+    scene.setBounds (r.removeFromTop (300));
     r.removeFromTop (10);
     statusArea = r.removeFromTop (38);
     r.removeFromTop (8);

@@ -3,8 +3,9 @@
 #include <juce_dsp/juce_dsp.h>
 #include <cmath>
 #include <vector>
+#include "Venue.h"
 
-// Makes the track sound like it is coming out of a club PA, heard from the
+// Makes the track sound like it is coming out of the venue's PA, heard from the
 // middle of the dancefloor:
 //   - big, weighty sub (club subs) and a slight low-mid scoop
 //   - PA "glue" compression and a touch of speaker drive
@@ -23,7 +24,7 @@ public:
         comp.prepare (spec);
         comp.setThreshold (-16.0f); comp.setRatio (2.5f); comp.setAttack (12.0f); comp.setRelease (140.0f);
         verb.prepare (spec);
-        delayLen = (int) (0.06 * sr) + 1;
+        delayLen = (int) (0.2 * sr) + 1;
         delay.assign ((size_t) delayLen * 2, 0.0f);
         writePos = 0;
         lastAmount = -1.0f;
@@ -33,6 +34,14 @@ public:
     {
         sub.reset(); scoop.reset(); air.reset(); comp.reset(); verb.reset();
         std::fill (delay.begin(), delay.end(), 0.0f);
+    }
+
+    void setVenue (int v)
+    {
+        if (v == venue) return;
+        venue = v;
+        ac = Venue::acoustics (v);
+        lastAmount = -1.0f;   // force new filters/reverb
     }
 
     void process (juce::AudioBuffer<float>& buf, int numSamples, float amount)
@@ -62,12 +71,12 @@ public:
 
         air.process (ctx);
 
-        const float drive = 1.0f + 1.2f * amount;
+        const float drive = 1.0f + ac.driveAmt * amount;
         const float norm = 1.0f / std::tanh (drive);
-        const float side = 1.0f - 0.45f * amount;
-        // wall slaps: (ms, gain, side)  L/R alternate so they feel around you
-        static constexpr float tapMs[4] = { 11.0f, 19.0f, 27.0f, 41.0f };
-        static constexpr float tapG[4]  = { 0.22f, 0.16f, 0.12f, 0.08f };
+        const float side = 1.0f - (1.0f - ac.sideKeep) * amount;
+        // wall slaps / delay towers: L/R alternate so they feel around you
+        const float* tapMs = ac.tapMs;
+        const float* tapG = ac.tapGain;
 
         for (int i = 0; i < numSamples; ++i)
         {
@@ -115,12 +124,12 @@ private:
         if (std::abs (a - lastAmount) < 0.005f) return;
         lastAmount = a;
         using C = juce::dsp::IIR::Coefficients<float>;
-        *sub.state   = *C::makeLowShelf  (sr, 75.0,  0.8f, juce::Decibels::decibelsToGain (4.5f * a));
-        *scoop.state = *C::makePeakFilter (sr, 380.0, 0.9f, juce::Decibels::decibelsToGain (-2.0f * a));
-        *air.state   = *C::makeHighShelf (sr, 7000.0, 0.7f, juce::Decibels::decibelsToGain (-4.5f * a));
+        *sub.state   = *C::makeLowShelf  (sr, 75.0,  0.8f, juce::Decibels::decibelsToGain (ac.subDb * a));
+        *scoop.state = *C::makePeakFilter (sr, 380.0, 0.9f, juce::Decibels::decibelsToGain (ac.scoopDb * a));
+        *air.state   = *C::makeHighShelf (sr, 7000.0, 0.7f, juce::Decibels::decibelsToGain (ac.airDb * a));
         juce::dsp::Reverb::Parameters p;
-        p.roomSize = 0.52f; p.damping = 0.6f; p.width = 0.8f;
-        p.wetLevel = 0.16f * a; p.dryLevel = 1.0f;
+        p.roomSize = ac.roomSize; p.damping = ac.damping; p.width = ac.width;
+        p.wetLevel = ac.wet * a; p.dryLevel = 1.0f;
         verb.setParameters (p);
     }
 
@@ -132,4 +141,6 @@ private:
     std::vector<float> delay;
     int delayLen = 1, writePos = 0;
     float lastAmount = -1.0f;
+    int venue = Venue::Club;
+    Venue::Acoustics ac = Venue::acoustics (Venue::Club);
 };

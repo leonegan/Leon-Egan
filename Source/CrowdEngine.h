@@ -5,6 +5,7 @@
 #include <array>
 #include <vector>
 #include "SampleLibrary.h"
+#include "Venue.h"
 
 // Plays a club crowd from real recordings, heard from inside the crowd.
 // Three distance layers (close / mid / far), anti-repetition, and a
@@ -14,7 +15,8 @@ class CrowdEngine
 public:
     struct Settings
     {
-        float crowdSize = 600.0f;   // 200..1500 people
+        float crowd = 0.3f;         // 0..1 (how full the venue is)
+        int venue = Venue::Club;
         float hype = 0.6f;          // 0..1
         bool clapsOnBeat = true;
     };
@@ -24,7 +26,7 @@ public:
     void prepare (double sampleRate, int maxBlock);
     void reset();
 
-    void setSettings (const Settings& s) { settings = s; }
+    void setSettings (const Settings& s) { settings = s; applyVenue (s.venue); }
 
     // Song-state inputs, called once per block before render()
     void setBuildEnergy (float e)            { buildEnergy = juce::jlimit (0.0f, 1.0f, e); }
@@ -70,6 +72,9 @@ private:
     void updateLayers (int numSamples);
     void fireClaps (int offset);
     float rand01() { return rng.nextFloat(); }
+    void applyVenue (int v);
+    int currentVenue = -1;
+    float venueScale = 1.0f;   // bigger venues = bigger roar
 
     const SampleLibrary& library;
     Settings settings;
