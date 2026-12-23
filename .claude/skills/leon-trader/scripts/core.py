@@ -213,6 +213,13 @@ def _bars(result, step):
     return out
 
 
+def broker_price(sym, t=None):
+    """A live price read from Interactive Brokers in the last 5 minutes, if there is one."""
+    p = load("ibkr-prices.json", {}).get(sym)
+    if p and not p["delayed"] and -60 <= (t or now()).timestamp() - p["at"] <= 300:
+        return p
+
+
 def chart(sym, span="1d", every="5m"):
     url = "https://query2.finance.yahoo.com/v8/finance/chart/%s?range=%s&interval=%s" % (_yahoo(sym), span, every)
     doc = json.loads(http(url))
@@ -221,8 +228,11 @@ def chart(sym, span="1d", every="5m"):
         raise Stop("No price data for %s." % sym)
     m = res[0]["meta"]
     step = {"1m": 60, "5m": 300}.get(every, 0)
-    ts = m.get("regularMarketTime")
-    return {"symbol": sym, "name": m.get("longName") or m.get("shortName") or sym, "price": m.get("regularMarketPrice"), "prev": m.get("previousClose") or m.get("chartPreviousClose"),
+    price, ts, source = m.get("regularMarketPrice"), m.get("regularMarketTime"), "Yahoo"
+    live = broker_price(sym)
+    if live and live["at"] >= (ts or 0) - 60:
+        price, ts, source = live["price"], live["at"], "Interactive Brokers"
+    return {"source": source, "symbol": sym, "name": m.get("longName") or m.get("shortName") or sym, "price": price, "prev": m.get("previousClose") or m.get("chartPreviousClose"),
             "time": dt.datetime.fromtimestamp(ts, NY) if ts else None, "volume": m.get("regularMarketVolume") or 0,
             "bars": _bars(res[0], step)}
 

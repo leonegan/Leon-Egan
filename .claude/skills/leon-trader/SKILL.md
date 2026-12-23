@@ -76,10 +76,23 @@ with a short "Next steps" list. Explain a trading word the first time it appears
 
 - A grade ranks chart patterns. The odds look back. Neither predicts, so never call a trade safe or a winner.
 - Most day traders lose money. Say so when real money comes up, and point to the coach's results.
-- Yahoo prices are free, unofficial and can lag.
+- Yahoo prices are the default. They are free, unofficial and can lag.
 - Congress reports can be 45 days old.
 - If a scan prints PARTIAL, say so.
 - Real orders are left out on purpose. If the user wants real money, they place it themselves with their own broker.
+
+## Interactive Brokers
+
+Only when the user's connector tools are in this chat. Read only: never call a tool that creates, changes or cancels an
+order. If the tools are missing or fail, say so in one line and use Yahoo.
+
+1. First time: read each tool's description, then read the account summary and one price. Ask the user if both match their
+   IBKR app, and stop until they do.
+2. Check whether prices are live or delayed. Over 60 seconds old in market hours counts as delayed. Tell the user which.
+3. Before `timer`, `plan`, `check`, `buy` or `sell`, read the price and hand it over with the price's own time:
+   `trader.py ibkr DIS 134.95 --at EPOCH`, plus `--delayed` if it is. A live price is used for 5 minutes.
+4. Scans, odds and past bars still come from Yahoo. Say so.
+5. Never save or repeat an account number, name or login.
 
 ## With trader-chief
 

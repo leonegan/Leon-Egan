@@ -17,6 +17,7 @@
   trader.py live [--minutes N]         the whole team, every 5 minutes
   trader.py earnings SYMBOL            quarterly numbers from the SEC
   trader.py congress [NAME] [--read N] stock trades by members of Congress
+  trader.py ibkr SYMBOL PRICE --at EPOCH [--delayed]   save a price read from Interactive Brokers
   trader.py coach                      what your results say
   trader.py settings [KEY=VALUE...]
 """
@@ -30,6 +31,7 @@ import account
 import odds as replay
 import research
 import signals
+from core import broker_price as core_price
 from core import SETTINGS, Stop, both, chart, closed_bars, cutoff, hhmm, load, next_open, now, save, session, settings, symbol
 
 SIGN = {"EUR": "€", "USD": "$", "GBP": "£"}
@@ -81,7 +83,7 @@ def scout(a, cfg, t):
         r = signals.scout_daily(names, t)
         say("Read %d of %d stocks. %d match a daily setup." % (r["read"], r["asked"], len(r["hits"])))
         for h in r["hits"][:a.top]:
-            say("  %-5s $%.2f  %s" % (h["symbol"], h["price"], "; ".join(h["setups"])))
+            say("  %-5s last close $%.2f  %s" % (h["symbol"], h["price"], "; ".join(h["setups"])))
     else:
         r = signals.scout_breakouts(names, t, signals.mood(t)["spy"])
         show_hits(r, a.top)
@@ -185,7 +187,7 @@ def check(a, cfg, t):
     k = account.check(t, cfg)
     say("%s: buy %d %s at about $%.2f" % ("PASS" if k["pass"] else "BLOCKED", k["shares"], k["symbol"], k["price"]),
         "  costs     %s" % money(k["cost"], cfg), "  max loss  %s if the stop fills at $%.2f" % (money(k["risk"], cfg) + " with fees", k["stop"]),
-        "  target    $%.2f, reward %.2f times the risk" % (k["target"], k["reward_risk"]), "  size set by: %s%s" % (k["decided_by"], " (HALF SIZE: the account is down)" if k["half_size"] else ""))
+        "  target    $%.2f, reward %.2f times the risk" % (k["target"], k["reward_risk"]), "  size set by: %s   price from: %s%s" % (k["decided_by"], k["source"], " (HALF SIZE: the account is down)" if k["half_size"] else ""))
     say(*("  BLOCK: " + b for b in k["blocks"]))
     if k["pass"]:
         say("PRACTICE MONEY ONLY. Ask the user yes or no. If yes: buy %s %d" % (k["symbol"], k["shares"]))
@@ -319,6 +321,19 @@ def coach(a, cfg, t):
     say(*("  - " + n for n in r["notes"]))
 
 
+def ibkr(a, cfg, t):
+    """Claude reads the price through the user's connector and hands it over. This never contacts the broker."""
+    sym = symbol(a.symbol)
+    if not 0 < a.price < 1e7:
+        raise Stop("The price must be above zero.")
+    if a.at > t.timestamp() + 60:
+        raise Stop("The price time is in the future. Use the price's own time, in seconds.")
+    d = load("ibkr-prices.json", {})
+    d[sym] = {"price": a.price, "at": a.at, "delayed": a.delayed}
+    save("ibkr-prices.json", d)
+    say("Saved. " + ("Used for the next 5 minutes." if core_price(sym, t) else "It is delayed or old, so Yahoo is still used."))
+
+
 def config(a, cfg, t):
     mine = load("settings.json", {})
     for pair in a.pairs:
@@ -375,6 +390,7 @@ def main(argv=None):
     add("earnings", earnings, one)
     add("congress", congress, (["name"], dict(nargs="*")), (["--read"], dict(type=int, default=0)), top)
     add("coach", coach)
+    add("ibkr", ibkr, one, (["price"], dict(type=float)), (["--at"], dict(type=int, required=True)), (["--delayed"], dict(action="store_true")))
     add("settings", config, (["pairs"], dict(nargs="*")))
     a = p.parse_args(argv)
     try:

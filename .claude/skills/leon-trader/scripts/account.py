@@ -127,14 +127,15 @@ def quote(sym, t):
     c = chart(sym)
     if not c["price"] or not c["time"] or t - c["time"] > dt.timedelta(minutes=15):
         raise Stop("The latest price for %s is too old to use." % sym)
-    return c["price"]
+    return c["price"], c["source"]
 
 
 def check(t, cfg):
     plan = load("plan.json")
     if not plan:
         raise Stop("No plan yet. Make one first: plan SYMBOL.")
-    ticket = guard(plan, quote(plan["symbol"], t), usd_per(cfg["currency"]), cfg, book(), t)
+    price, source = quote(plan["symbol"], t)
+    ticket = dict(guard(plan, price, usd_per(cfg["currency"]), cfg, book(), t), source=source)
     save("ticket.json", ticket)
     return ticket
 
@@ -149,7 +150,7 @@ def buy(t, cfg, sym, shares):
     if t - dt.datetime.fromisoformat(k["made"]) > dt.timedelta(minutes=10):
         raise Stop("The ticket is over 10 minutes old. Run check again and ask again.")
     b, fx = book(), usd_per(cfg["currency"])
-    fill = quote(sym, t) * (1 + cfg["slippage_pct"] / 100)
+    fill = quote(sym, t)[0] * (1 + cfg["slippage_pct"] / 100)
     again = guard(plan, fill, fx, cfg, b, t, room=1)
     if again["blocks"] or again["shares"] < shares:
         raise Stop("The price moved and the trade no longer fits (%s). Run check again." %
@@ -219,7 +220,7 @@ def sell(t, cfg, sym):
     s = session(t.date())
     if not s or not s[0] <= t < s[1]:
         raise Stop("The market is closed.")
-    done = close(b, pos, quote(sym, t), t, "sold by you", cfg, usd_per(cfg["currency"]))
+    done = close(b, pos, quote(sym, t)[0], t, "sold by you", cfg, usd_per(cfg["currency"]))
     save("book.json", b)
     return done
 

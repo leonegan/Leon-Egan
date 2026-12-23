@@ -2,6 +2,7 @@
 import datetime as dt
 import io
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -169,7 +170,7 @@ class Money(unittest.TestCase):
 
     def test_buy_needs_the_exact_fresh_ticket(self):
         core.save("plan.json", self.plan)
-        with mock.patch.object(account, "quote", lambda s, t: 100):
+        with mock.patch.object(account, "quote", lambda s, t: (100, "test")):
             self.assertRaises(Stop, account.buy, self.t, self.cfg, "AMD", 27)
             account.check(self.t, self.cfg)
             self.assertRaises(Stop, account.buy, self.t, self.cfg, "AMD", 26)
@@ -181,9 +182,9 @@ class Money(unittest.TestCase):
 
     def test_buy_refuses_when_the_price_ran(self):
         core.save("plan.json", self.plan)
-        with mock.patch.object(account, "quote", lambda s, t: 100):
+        with mock.patch.object(account, "quote", lambda s, t: (100, "test")):
             account.check(self.t, self.cfg)
-        with mock.patch.object(account, "quote", lambda s, t: 101):
+        with mock.patch.object(account, "quote", lambda s, t: (101, "test")):
             self.assertRaises(Stop, account.buy, self.t, self.cfg, "AMD", 27)
 
     def test_settle(self):
@@ -212,6 +213,15 @@ class Money(unittest.TestCase):
         core.save("alerts.json", [{"symbol": "AMD", "kind": "above", "value": 99}, {"symbol": "AMD", "kind": "move", "value": 50}])
         with mock.patch.object(account, "chart", lambda s: {"price": 100, "prev": 98}):
             self.assertEqual([len(account.alerts(self.t)), len(account.alerts(self.t))], [1, 0])
+
+    def test_ibkr_price_is_used_only_when_live_and_fresh(self):
+        stamp = int(core.now().timestamp())
+        page = ('{"chart":{"result":[{"meta":{"regularMarketPrice":100,"previousClose":99,"regularMarketTime":%d}}]}}' % (stamp - 30)).encode()
+        with mock.patch.object(core, "http", lambda *a: page), redirect_stdout(io.StringIO()):
+            for extra, want in (([str(stamp)], 101), ([str(stamp), "--delayed"], 100), ([str(stamp - 900)], 100)):
+                self.assertEqual(trader.main(["ibkr", "AMD", "101", "--at"] + extra), 0)
+                self.assertEqual(core.chart("AMD")["price"], want)
+            self.assertEqual(trader.main(["ibkr", "AMD", "101", "--at", str(stamp + 900)]), 1)
 
     def test_settings(self):
         with redirect_stdout(io.StringIO()) as out:
@@ -250,14 +260,20 @@ class Reading(unittest.TestCase):
 
 
 class Safety(unittest.TestCase):
-    def test_no_broker_code(self):
+    ALLOWED = {"query2.finance.yahoo.com", "feeds.finance.yahoo.com", "www.nasdaqtrader.com", "www.sec.gov", "data.sec.gov",
+               "disclosures-clerk.house.gov"}
+
+    def test_only_public_data_sites_and_no_orders(self):
         folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
+        hosts = set()
         for name in os.listdir(folder):
             if name.endswith(".py"):
                 with open(os.path.join(folder, name), encoding="utf-8") as f:
-                    text = f.read().lower()
-                for word in ("alpaca", "ibkr", "place_stock_order", "api_key", "method=\"post\""):
-                    self.assertNotIn(word, text, name)
+                    text = f.read()
+                hosts |= set(re.findall(r"https?://([^/\"'\s]+)", text))
+                for bad in (r"place_\w*order", r"api_?key", r"method\s*=", r"data\s*=\s*urllib", r"\bimport (requests|socket|http)\b", r"alpaca"):
+                    self.assertIsNone(re.search(bad, text, re.I), "%s in %s" % (bad, name))
+        self.assertEqual(hosts, self.ALLOWED)
 
 
 if __name__ == "__main__":
