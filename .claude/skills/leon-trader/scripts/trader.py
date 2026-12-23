@@ -32,7 +32,7 @@ import account
 import odds as replay
 import research
 import signals
-from core import broker_price as core_price
+from core import broker_price as core_price, many
 from core import SETTINGS, Stop, both, chart, closed_bars, cutoff, hhmm, load, next_open, now, save, session, settings, symbol, usd_per
 
 SIGN = {"EUR": "€", "USD": "$", "GBP": "£"}
@@ -214,7 +214,7 @@ def advise(a, cfg, t):
         return
     r = signals.scout_breakouts([symbol(x) for x in a.symbols] or signals.BIG, t, m["spy"])
     fx, looked = usd_per(cfg["currency"]), []
-    for h in r["hits"][:a.top]:
+    def judge(h):
         try:
             p = account.make_plan(h["symbol"], t, cfg)
             o = replay.run(p, t, cutoff(t.date(), cfg["flat_by"]), 3000)
@@ -223,9 +223,13 @@ def advise(a, cfg, t):
             k = dict(account.guard(p, price, fx, cfg, b, t), source=source)
             against = objections(p, m, t)
         except Stop as e:
-            say("Could not judge %s: %s" % (h["symbol"], e))
-            continue
-        looked.append((decide(m["mood"], k["pass"], o["verdict"], o["past_avg_r"], against), against, h, p, k, o))
+            return "Could not judge %s: %s" % (h["symbol"], e)
+        return decide(m["mood"], k["pass"], o["verdict"], o["past_avg_r"], against), against, h, p, k, o
+    for x in many(judge, r["hits"][:a.top]):
+        if isinstance(x, tuple):
+            looked.append(x)
+        else:
+            say(x or "One stock could not be judged.")
     looked.sort(key=lambda x: ({"BUY": 0, "WATCH": 1, "NO": 2}[x[0]], len(x[1]), -x[2]["grade"]))
     say("Market %s. %d stocks broke out, %d judged in full." % (m["mood"], len(r["hits"]), len(looked)))
     if not looked or looked[0][0] == "NO":
@@ -445,7 +449,7 @@ def main(argv=None):
     add("plan", plan, one, level, (["--stop"], dict(type=float)), (["--reward"], dict(type=float, default=2.0)))
     add("odds", odds, (["--runs"], dict(type=int, default=10000)))
     add("sceptic", sceptic)
-    add("advise", advise, (["symbols"], dict(nargs="*")), (["--top"], dict(type=int, default=4)))
+    add("advise", advise, (["symbols"], dict(nargs="*")), (["--top"], dict(type=int, default=3)))
     add("check", check)
     add("buy", buy, one, (["shares"], dict(type=int)))
     add("sell", sell, one)

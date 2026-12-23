@@ -37,7 +37,7 @@ the honest answer. Even a pass can be luck when many stocks are tried.
 **Sceptic.** Looks for a weak market, a failed or stale breakout, a price under today's average, quiet trading, chasing,
 risky news and unproven odds. Three or more reasons means skip.
 
-**Trading Advisor.** Judges the four best breakouts in full. BUY needs all of these: Risk Guard passes, the past record
+**Trading Advisor.** Judges the three best breakouts in full. BUY needs all of these: Risk Guard passes, the past record
 shows an edge, the market isn't hostile, and the Sceptic has at most one objection. WATCH means a positive past average that
 isn't proven, with at most three objections. Anything else is no trade.
 

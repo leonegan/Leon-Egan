@@ -218,6 +218,7 @@ class Money(unittest.TestCase):
         stamp = int(core.now().timestamp())
         page = ('{"chart":{"result":[{"meta":{"regularMarketPrice":100,"previousClose":99,"regularMarketTime":%d}}]}}' % (stamp - 30)).encode()
         with mock.patch.object(core, "http", lambda *a: page), redirect_stdout(io.StringIO()):
+            core._kept.clear()
             for extra, want in (([str(stamp)], 101), ([str(stamp), "--delayed"], 100), ([str(stamp - 900)], 100)):
                 self.assertEqual(trader.main(["ibkr", "AMD", "101", "--at"] + extra), 0)
                 self.assertEqual(core.chart("AMD")["price"], want)
