@@ -19,6 +19,8 @@
   trader.py earnings SYMBOL            quarterly numbers from the SEC
   trader.py congress [NAME] [--read N] stock trades by members of Congress
   trader.py ibkr SYMBOL PRICE --at EPOCH [--delayed]   save a price read from Interactive Brokers
+  trader.py log SYMBOL SHARES BUY SELL --opened T --closed T [--stop P] [--fx R]   a finished trial trade
+  trader.py review                     Risk Manager: how you did and what not to do
   trader.py coach                      what your results say
   trader.py settings [KEY=VALUE...]
 """
@@ -389,6 +391,38 @@ def coach(a, cfg, t):
     say(*("  - " + n for n in r["notes"]))
 
 
+def when(text):
+    try:
+        x = dt.datetime.fromisoformat(text)
+    except ValueError:
+        raise Stop("Use a time like 2026-12-23T15:10+00:00.")
+    if x.tzinfo is None:
+        raise Stop("Add the time zone, like 2026-12-23T15:10+00:00.")
+    return x
+
+
+def log(a, cfg, t):
+    fx = a.fx or usd_per(cfg["currency"])
+    if fx <= 0:
+        raise Stop("The exchange rate must be above zero.")
+    x = account.log_trade(cfg, symbol(a.symbol), a.shares, a.buy, a.sell, a.stop, when(a.opened), when(a.closed), fx)
+    say("LOGGED %s: %s%s" % (x["symbol"], money(x["pnl"], cfg), "" if x["r"] is None else ", %+.2f times the risk" % x["r"]))
+
+
+def review(a, cfg, t):
+    b, _, _ = account.update(t, cfg)
+    for name, rows in (("TRIAL ACCOUNT", load("trial.json", [])), ("PRACTICE ACCOUNT", b["closed"])):
+        if not rows:
+            continue
+        r = account.review(rows, cfg)
+        say("%s: %d trades, %d winners, total %s" % (name, r["trades"], r["wins"], money(r["total"], cfg)))
+        say(*("  - " + x for x in r["dont"] or ["No rule broken so far."]))
+        if r["trades"] < 30:
+            say("  %d more trades before this can be judged." % (30 - r["trades"]))
+    if not b["closed"] and not load("trial.json", []):
+        say("No finished trades to review yet.")
+
+
 def ibkr(a, cfg, t):
     """Claude reads the price through the user's connector and hands it over. This never contacts the broker."""
     sym = symbol(a.symbol)
@@ -459,6 +493,10 @@ def main(argv=None):
     add("earnings", earnings, one)
     add("congress", congress, (["name"], dict(nargs="*")), (["--read"], dict(type=int, default=0)), top)
     add("coach", coach)
+    add("review", review)
+    num = dict(type=float)
+    add("log", log, one, (["shares"], num), (["buy"], num), (["sell"], num), (["--stop"], num), (["--fx"], num),
+        (["--opened"], dict(required=True)), (["--closed"], dict(required=True)))
     add("ibkr", ibkr, one, (["price"], dict(type=float)), (["--at"], dict(type=int, required=True)), (["--delayed"], dict(action="store_true")))
     add("settings", config, (["pairs"], dict(nargs="*")))
     a = p.parse_args(argv)
