@@ -223,6 +223,12 @@ class Money(unittest.TestCase):
                 self.assertEqual(core.chart("AMD")["price"], want)
             self.assertEqual(trader.main(["ibkr", "AMD", "101", "--at", str(stamp + 900)]), 1)
 
+    def test_book_rings_alerts(self):
+        core.save("alerts.json", [{"symbol": "AMD", "kind": "above", "value": 99}])
+        with mock.patch.object(account, "chart", lambda s: {"price": 100, "prev": 98}), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(trader.main(["book"]), 0)
+        self.assertIn("ALERT: AMD", out.getvalue())
+
     def test_settings(self):
         with redirect_stdout(io.StringIO()) as out:
             self.assertEqual(trader.main(["settings", "budget=1000", "max_loss_per_trade=10", "blocked=tsla,gme"]), 0)

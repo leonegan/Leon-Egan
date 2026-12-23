@@ -162,7 +162,7 @@ def _wait(pause=GAP):
     time.sleep(max(start - time.monotonic(), 0))
 
 
-def http(url, agent=AGENT, tries=6):
+def http(url, agent=AGENT, tries=8):
     for i in range(tries):
         try:
             _wait()

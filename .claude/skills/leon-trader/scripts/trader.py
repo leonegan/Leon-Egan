@@ -219,6 +219,7 @@ def show_book(cfg, t):
 
 
 def book(a, cfg, t):
+    say(*("ALERT: " + x for x in account.alerts(t)))
     show_book(cfg, t)
 
 
