@@ -37,6 +37,10 @@ the honest answer. Even a pass can be luck when many stocks are tried.
 **Sceptic.** Looks for a weak market, a failed or stale breakout, a price under today's average, quiet trading, chasing,
 risky news and unproven odds. Three or more reasons means skip.
 
+**Trading Advisor.** Judges the four best breakouts in full. BUY needs all of these: Risk Guard passes, the past record
+shows an edge, the market isn't hostile, and the Sceptic has at most one objection. WATCH means a positive past average that
+isn't proven, with at most three objections. Anything else is no trade.
+
 **Risk Guard.** Shares are the smallest of three limits: max loss, biggest position, spare cash. It aims at 90% of the max
 loss so a small price move before the fill stays inside the limit. It blocks on reward, entry hours, trades per day, open
 trades, the daily and weekly loss limits, blocked stocks and old plans. All money includes broker fees, modelled on

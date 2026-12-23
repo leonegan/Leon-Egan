@@ -265,6 +265,18 @@ class Reading(unittest.TestCase):
         self.assertEqual((b["ticker"], b["owner"], b["did"], b["amount"]), ("OTH", "member", "sold part of", "$15,001 to $50,000"))
 
 
+class Advice(unittest.TestCase):
+    def test_buy_needs_everyone_to_agree(self):
+        edge, none = "SOME EDGE IN THE PAST", "NO PROVEN EDGE"
+        d = trader.decide
+        self.assertEqual(d("FRIENDLY", True, edge, .4, []), "BUY")
+        self.assertEqual(d("FRIENDLY", True, none, .4, ["x"]), "WATCH")
+        self.assertEqual(d("FRIENDLY", True, none, -.1, ["x"]), "NO")
+        self.assertEqual(d("FRIENDLY", False, edge, .4, []), "NO")
+        self.assertEqual(d("HOSTILE", True, edge, .4, []), "NO")
+        self.assertEqual(d("FRIENDLY", True, edge, .4, ["x"] * 4), "NO")
+
+
 class Safety(unittest.TestCase):
     ALLOWED = {"query2.finance.yahoo.com", "feeds.finance.yahoo.com", "www.nasdaqtrader.com", "www.sec.gov", "data.sec.gov",
                "disclosures-clerk.house.gov"}

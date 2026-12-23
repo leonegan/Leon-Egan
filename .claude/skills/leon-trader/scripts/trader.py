@@ -9,6 +9,7 @@
   trader.py plan SYMBOL [--stop P] [--level P] [--reward 2]
   trader.py odds                       replay the plan 10,000 times
   trader.py sceptic                    the case against the plan
+  trader.py advise [SYMBOLS]           the Trading Advisor: buy, watch or no trade
   trader.py check                      size it and check every rule
   trader.py buy SYMBOL SHARES          practice buy, after the user says yes
   trader.py sell SYMBOL                practice sell
@@ -32,7 +33,7 @@ import odds as replay
 import research
 import signals
 from core import broker_price as core_price
-from core import SETTINGS, Stop, both, chart, closed_bars, cutoff, hhmm, load, next_open, now, save, session, settings, symbol
+from core import SETTINGS, Stop, both, chart, closed_bars, cutoff, hhmm, load, next_open, now, save, session, settings, symbol, usd_per
 
 SIGN = {"EUR": "€", "USD": "$", "GBP": "£"}
 
@@ -153,9 +154,9 @@ def odds(a, cfg, t):
     say("VERDICT: %s (%s)" % (r["verdict"], r["why"]), "This looks back, not forward. News can break any pattern.")
 
 
-def sceptic(a, cfg, t):
-    p, against = need_plan(), []
-    m = signals.mood(t)
+def objections(p, m, t):
+    """Every reason to say no to a plan."""
+    against = []
     if m["mood"] != "FRIENDLY":
         against.append("The market mood is %s. Breakouts fail more easily without the market behind them." % m["mood"])
     c = chart(p["symbol"])
@@ -178,9 +179,71 @@ def sceptic(a, cfg, t):
     if risky:
         against.append("Risky headlines today, read them first: " + " | ".join(h["title"] for h in risky[:3]))
     v = p.get("verdict")
-    against.append("Nobody has checked the odds yet." if not v else "The odds agent says: %s." % v) if v != "SOME EDGE IN THE PAST" else None
+    if v != "SOME EDGE IN THE PAST":
+        against.append("The odds agent says: %s." % v if v else "Nobody has checked the odds yet.")
+    return against
+
+
+def sceptic(a, cfg, t):
+    p = need_plan()
+    against = objections(p, signals.mood(t), t)
     say("SCEPTIC on %s: %d reasons to say no" % (p["symbol"], len(against)), *("  - " + x for x in against))
     say("Advice: %s" % ("skip it" if len(against) >= 3 else "be careful" if against else "no strong objection. It can still lose."))
+
+
+def decide(mood_word, passed, verdict, past_avg, against):
+    """The Advisor's rule. BUY needs the rules, the record and the Sceptic to agree. Most days that is nobody."""
+    if not passed or mood_word == "HOSTILE" or verdict == "LOSING RECORD" or len(against) >= 4:
+        return "NO"
+    if verdict == "SOME EDGE IN THE PAST" and len(against) <= 1:
+        return "BUY"
+    return "WATCH" if (past_avg or 0) > 0 and len(against) <= 3 else "NO"
+
+
+def advise(a, cfg, t):
+    m = signals.mood(t)
+    b, closed, prices = account.update(t, cfg)
+    say(*(finished(x, cfg) for x in closed))
+    for x in b["open"]:
+        say("HOLD %s: now $%.2f. Keep the stop at $%.2f and the target at $%.2f." % (x["symbol"], prices[x["symbol"]], x["stop"], x["target"]))
+    if m["mood"] == "HOSTILE":
+        say("ADVICE: NO NEW TRADE. The market is hostile today. Keeping your money is the right move.")
+        return
+    if t > cutoff(t.date(), cfg["entry_until"]):
+        say("ADVICE: NO NEW TRADE. It is past your last entry time today.")
+        return
+    r = signals.scout_breakouts([symbol(x) for x in a.symbols] or signals.BIG, t, m["spy"])
+    fx, looked = usd_per(cfg["currency"]), []
+    for h in r["hits"][:a.top]:
+        try:
+            p = account.make_plan(h["symbol"], t, cfg)
+            o = replay.run(p, t, cutoff(t.date(), cfg["flat_by"]), 3000)
+            p["verdict"], p["odds"] = o["verdict"], o
+            price, source = account.quote(h["symbol"], t)
+            k = dict(account.guard(p, price, fx, cfg, b, t), source=source)
+            against = objections(p, m, t)
+        except Stop as e:
+            say("Could not judge %s: %s" % (h["symbol"], e))
+            continue
+        looked.append((decide(m["mood"], k["pass"], o["verdict"], o["past_avg_r"], against), against, h, p, k, o))
+    looked.sort(key=lambda x: ({"BUY": 0, "WATCH": 1, "NO": 2}[x[0]], len(x[1]), -x[2]["grade"]))
+    say("Market %s. %d stocks broke out, %d judged in full." % (m["mood"], len(r["hits"]), len(looked)))
+    if not looked or looked[0][0] == "NO":
+        say("ADVICE: NO TRADE right now. Nothing is good enough.")
+    else:
+        word, against, h, p, k, o = looked[0]
+        if word == "BUY":
+            save("plan.json", p)
+            save("ticket.json", k)
+            say("ADVICE: PRACTICE BUY %d %s at about $%.2f" % (k["shares"], k["symbol"], k["price"]))
+        else:
+            say("ADVICE: WATCH %s, do not buy yet. It is the best of today's, but not proven." % h["symbol"])
+        say("  stop $%.2f, target $%.2f, max loss %s" % (k["stop"], k["target"], money(k["risk"], cfg)),
+            "  why: grade %d, %d of %d past trades made money, average %+.2f times the risk" % (h["grade"], o["past_wins"], o["past_trades"], o["past_avg_r"] or 0))
+        say(*("  against: " + x for x in against))
+    for word, against, h, p, k, o in looked[0 if not looked or looked[0][0] == "NO" else 1:]:
+        say("  %s %s: %s" % ("also watch" if word != "NO" else "skip", h["symbol"], (k["blocks"] or against or ["less strong"])[0]))
+    say("This is rule-based advice from past patterns. It can be wrong, and you decide.")
 
 
 def check(a, cfg, t):
@@ -382,6 +445,7 @@ def main(argv=None):
     add("plan", plan, one, level, (["--stop"], dict(type=float)), (["--reward"], dict(type=float, default=2.0)))
     add("odds", odds, (["--runs"], dict(type=int, default=10000)))
     add("sceptic", sceptic)
+    add("advise", advise, (["symbols"], dict(nargs="*")), (["--top"], dict(type=int, default=4)))
     add("check", check)
     add("buy", buy, one, (["shares"], dict(type=int)))
     add("sell", sell, one)
