@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 try:
     from zoneinfo import ZoneInfo; NY = ZoneInfo("America/New_York")
 except Exception: NY = None
-# Shares of the account. Stricter than trader-risk on purpose; only the user changes them.
+# Shares of the account. Stricter than leon-trader on purpose; only the user changes them.
 L = dict(trade=.01, day=.02, week=.05, half=.05, halt=.10, gap=.05, gap_move=.10, fee_share=.20, net_rr=1.0, day_losses=3, proven=30)
 def fee(q, p): return min(max(1.0, .005 * q), .01 * q * p)
 def day(t): return datetime.fromtimestamp(t, NY).date()
