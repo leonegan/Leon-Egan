@@ -1,0 +1,5 @@
+{
+  "permissions": {
+    "ask": ["mcp__alpaca__place_stock_order"]
+  }
+}
