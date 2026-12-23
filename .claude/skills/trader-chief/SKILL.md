@@ -15,7 +15,7 @@ description: >-
 
 # trader-chief
 
-trader-risk checks one order against the config. This skill checks the
+leon-trader (`check`) tests one practice order against the settings. This skill checks the
 account behind it. Both must pass. STOP here is final for a new trade.
 
 ```bash
@@ -66,7 +66,7 @@ not, say so and use the mock account. Never present mock numbers as real ones.
    - Chief Risk Officer: the verdict and every STOP.
    - Risk Manager: does anything break the config limits?
    - Price Alerts: how far each holding is from its stop.
-   - News Monitor: new headlines for the holdings (trader-news --no-sec).
+   - News Monitor: new headlines for the holdings (leon-trader `news`).
    - Budget Manager: cash free after the buffer.
    - Order Executor: orders waiting at IBKR.
 5. Ask before putting real balances on the desk page.
