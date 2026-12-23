@@ -162,7 +162,7 @@ def _wait(pause=GAP):
     time.sleep(max(start - time.monotonic(), 0))
 
 
-def http(url, agent=AGENT, tries=6):
+def http(url, agent=AGENT, tries=8):
     for i in range(tries):
         try:
             _wait()
@@ -185,6 +185,18 @@ def http(url, agent=AGENT, tries=6):
                 time.sleep(1)
                 continue
             raise Stop("Could not reach %s (%s)." % (urllib.parse.urlsplit(url).netloc, e))
+
+
+_kept = {}
+
+
+def recent(url):
+    """http(), but the same price page is not fetched twice within 45 seconds."""
+    at, data = _kept.get(url, (0, None))
+    if data is None or time.monotonic() - at > 45:
+        data = http(url)
+        _kept[url] = (time.monotonic(), data)
+    return data
 
 
 def symbol(text):
@@ -222,7 +234,7 @@ def broker_price(sym, t=None):
 
 def chart(sym, span="1d", every="5m"):
     url = "https://query2.finance.yahoo.com/v8/finance/chart/%s?range=%s&interval=%s" % (_yahoo(sym), span, every)
-    doc = json.loads(http(url))
+    doc = json.loads(recent(url))
     res = (doc.get("chart") or {}).get("result")
     if not res:
         raise Stop("No price data for %s." % sym)

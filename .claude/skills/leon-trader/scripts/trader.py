@@ -9,6 +9,7 @@
   trader.py plan SYMBOL [--stop P] [--level P] [--reward 2]
   trader.py odds                       replay the plan 10,000 times
   trader.py sceptic                    the case against the plan
+  trader.py advise [SYMBOLS]           the Trading Advisor: buy, watch or no trade
   trader.py check                      size it and check every rule
   trader.py buy SYMBOL SHARES          practice buy, after the user says yes
   trader.py sell SYMBOL                practice sell
@@ -18,6 +19,8 @@
   trader.py earnings SYMBOL            quarterly numbers from the SEC
   trader.py congress [NAME] [--read N] stock trades by members of Congress
   trader.py ibkr SYMBOL PRICE --at EPOCH [--delayed]   save a price read from Interactive Brokers
+  trader.py log SYMBOL SHARES BUY SELL --opened T --closed T [--stop P] [--fx R]   a finished trial trade
+  trader.py review                     Risk Manager: how you did and what not to do
   trader.py coach                      what your results say
   trader.py settings [KEY=VALUE...]
 """
@@ -31,8 +34,8 @@ import account
 import odds as replay
 import research
 import signals
-from core import broker_price as core_price
-from core import SETTINGS, Stop, both, chart, closed_bars, cutoff, hhmm, load, next_open, now, save, session, settings, symbol
+from core import broker_price as core_price, many
+from core import SETTINGS, Stop, both, chart, closed_bars, cutoff, hhmm, load, next_open, now, save, session, settings, symbol, usd_per
 
 SIGN = {"EUR": "€", "USD": "$", "GBP": "£"}
 
@@ -153,9 +156,9 @@ def odds(a, cfg, t):
     say("VERDICT: %s (%s)" % (r["verdict"], r["why"]), "This looks back, not forward. News can break any pattern.")
 
 
-def sceptic(a, cfg, t):
-    p, against = need_plan(), []
-    m = signals.mood(t)
+def objections(p, m, t):
+    """Every reason to say no to a plan."""
+    against = []
     if m["mood"] != "FRIENDLY":
         against.append("The market mood is %s. Breakouts fail more easily without the market behind them." % m["mood"])
     c = chart(p["symbol"])
@@ -178,9 +181,75 @@ def sceptic(a, cfg, t):
     if risky:
         against.append("Risky headlines today, read them first: " + " | ".join(h["title"] for h in risky[:3]))
     v = p.get("verdict")
-    against.append("Nobody has checked the odds yet." if not v else "The odds agent says: %s." % v) if v != "SOME EDGE IN THE PAST" else None
+    if v != "SOME EDGE IN THE PAST":
+        against.append("The odds agent says: %s." % v if v else "Nobody has checked the odds yet.")
+    return against
+
+
+def sceptic(a, cfg, t):
+    p = need_plan()
+    against = objections(p, signals.mood(t), t)
     say("SCEPTIC on %s: %d reasons to say no" % (p["symbol"], len(against)), *("  - " + x for x in against))
     say("Advice: %s" % ("skip it" if len(against) >= 3 else "be careful" if against else "no strong objection. It can still lose."))
+
+
+def decide(mood_word, passed, verdict, past_avg, against):
+    """The Advisor's rule. BUY needs the rules, the record and the Sceptic to agree. Most days that is nobody."""
+    if not passed or mood_word == "HOSTILE" or verdict == "LOSING RECORD" or len(against) >= 4:
+        return "NO"
+    if verdict == "SOME EDGE IN THE PAST" and len(against) <= 1:
+        return "BUY"
+    return "WATCH" if (past_avg or 0) > 0 and len(against) <= 3 else "NO"
+
+
+def advise(a, cfg, t):
+    m = signals.mood(t)
+    b, closed, prices = account.update(t, cfg)
+    say(*(finished(x, cfg) for x in closed))
+    for x in b["open"]:
+        say("HOLD %s: now $%.2f. Keep the stop at $%.2f and the target at $%.2f." % (x["symbol"], prices[x["symbol"]], x["stop"], x["target"]))
+    if m["mood"] == "HOSTILE":
+        say("ADVICE: NO NEW TRADE. The market is hostile today. Keeping your money is the right move.")
+        return
+    if t > cutoff(t.date(), cfg["entry_until"]):
+        say("ADVICE: NO NEW TRADE. It is past your last entry time today.")
+        return
+    r = signals.scout_breakouts([symbol(x) for x in a.symbols] or signals.BIG, t, m["spy"])
+    fx, looked = usd_per(cfg["currency"]), []
+    def judge(h):
+        try:
+            p = account.make_plan(h["symbol"], t, cfg)
+            o = replay.run(p, t, cutoff(t.date(), cfg["flat_by"]), 3000)
+            p["verdict"], p["odds"] = o["verdict"], o
+            price, source = account.quote(h["symbol"], t)
+            k = dict(account.guard(p, price, fx, cfg, b, t), source=source)
+            against = objections(p, m, t)
+        except Stop as e:
+            return "Could not judge %s: %s" % (h["symbol"], e)
+        return decide(m["mood"], k["pass"], o["verdict"], o["past_avg_r"], against), against, h, p, k, o
+    for x in many(judge, r["hits"][:a.top]):
+        if isinstance(x, tuple):
+            looked.append(x)
+        else:
+            say(x or "One stock could not be judged.")
+    looked.sort(key=lambda x: ({"BUY": 0, "WATCH": 1, "NO": 2}[x[0]], len(x[1]), -x[2]["grade"]))
+    say("Market %s. %d stocks broke out, %d judged in full." % (m["mood"], len(r["hits"]), len(looked)))
+    if not looked or looked[0][0] == "NO":
+        say("ADVICE: NO TRADE right now. Nothing is good enough.")
+    else:
+        word, against, h, p, k, o = looked[0]
+        if word == "BUY":
+            save("plan.json", p)
+            save("ticket.json", k)
+            say("ADVICE: PRACTICE BUY %d %s at about $%.2f" % (k["shares"], k["symbol"], k["price"]))
+        else:
+            say("ADVICE: WATCH %s, do not buy yet. It is the best of today's, but not proven." % h["symbol"])
+        say("  stop $%.2f, target $%.2f, max loss %s" % (k["stop"], k["target"], money(k["risk"], cfg)),
+            "  why: grade %d, %d of %d past trades made money, average %+.2f times the risk" % (h["grade"], o["past_wins"], o["past_trades"], o["past_avg_r"] or 0))
+        say(*("  against: " + x for x in against))
+    for word, against, h, p, k, o in looked[0 if not looked or looked[0][0] == "NO" else 1:]:
+        say("  %s %s: %s" % ("also watch" if word != "NO" else "skip", h["symbol"], (k["blocks"] or against or ["less strong"])[0]))
+    say("This is rule-based advice from past patterns. It can be wrong, and you decide.")
 
 
 def check(a, cfg, t):
@@ -219,6 +288,7 @@ def show_book(cfg, t):
 
 
 def book(a, cfg, t):
+    say(*("ALERT: " + x for x in account.alerts(t)))
     show_book(cfg, t)
 
 
@@ -321,6 +391,38 @@ def coach(a, cfg, t):
     say(*("  - " + n for n in r["notes"]))
 
 
+def when(text):
+    try:
+        x = dt.datetime.fromisoformat(text)
+    except ValueError:
+        raise Stop("Use a time like 2026-12-23T15:10+00:00.")
+    if x.tzinfo is None:
+        raise Stop("Add the time zone, like 2026-12-23T15:10+00:00.")
+    return x
+
+
+def log(a, cfg, t):
+    fx = a.fx or usd_per(cfg["currency"])
+    if fx <= 0:
+        raise Stop("The exchange rate must be above zero.")
+    x = account.log_trade(cfg, symbol(a.symbol), a.shares, a.buy, a.sell, a.stop, when(a.opened), when(a.closed), fx)
+    say("LOGGED %s: %s%s" % (x["symbol"], money(x["pnl"], cfg), "" if x["r"] is None else ", %+.2f times the risk" % x["r"]))
+
+
+def review(a, cfg, t):
+    b, _, _ = account.update(t, cfg)
+    for name, rows in (("TRIAL ACCOUNT", load("trial.json", [])), ("PRACTICE ACCOUNT", b["closed"])):
+        if not rows:
+            continue
+        r = account.review(rows, cfg)
+        say("%s: %d trades, %d winners, total %s" % (name, r["trades"], r["wins"], money(r["total"], cfg)))
+        say(*("  - " + x for x in r["dont"] or ["No rule broken so far."]))
+        if r["trades"] < 30:
+            say("  %d more trades before this can be judged." % (30 - r["trades"]))
+    if not b["closed"] and not load("trial.json", []):
+        say("No finished trades to review yet.")
+
+
 def ibkr(a, cfg, t):
     """Claude reads the price through the user's connector and hands it over. This never contacts the broker."""
     sym = symbol(a.symbol)
@@ -381,6 +483,7 @@ def main(argv=None):
     add("plan", plan, one, level, (["--stop"], dict(type=float)), (["--reward"], dict(type=float, default=2.0)))
     add("odds", odds, (["--runs"], dict(type=int, default=10000)))
     add("sceptic", sceptic)
+    add("advise", advise, (["symbols"], dict(nargs="*")), (["--top"], dict(type=int, default=3)))
     add("check", check)
     add("buy", buy, one, (["shares"], dict(type=int)))
     add("sell", sell, one)
@@ -390,6 +493,10 @@ def main(argv=None):
     add("earnings", earnings, one)
     add("congress", congress, (["name"], dict(nargs="*")), (["--read"], dict(type=int, default=0)), top)
     add("coach", coach)
+    add("review", review)
+    num = dict(type=float)
+    add("log", log, one, (["shares"], num), (["buy"], num), (["sell"], num), (["--stop"], num), (["--fx"], num),
+        (["--opened"], dict(required=True)), (["--closed"], dict(required=True)))
     add("ibkr", ibkr, one, (["price"], dict(type=float)), (["--at"], dict(type=int, required=True)), (["--delayed"], dict(action="store_true")))
     add("settings", config, (["pairs"], dict(nargs="*")))
     a = p.parse_args(argv)

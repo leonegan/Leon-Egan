@@ -1,12 +1,12 @@
 ---
 name: leon-trader
 description: >-
-  A day trading team for US stocks, with a practice account in euro and all times in Irish time. Fourteen
-  agents: market mood, scout (breakouts and daily setups), news, timer, planner, odds, sceptic, risk guard,
+  A day trading team for US stocks, with a practice account in euro and all times in Irish time. Fifteen
+  agents: trading advisor, market mood, scout (breakouts and daily setups), news, timer, planner, odds, sceptic, risk guard,
   practice broker, watcher, live desk, earnings, Congress trades and coach. Use it whenever the user talks about
   trading or stocks: "scan the market", "what's moving", "watch the market live", "is the market open", "any news
-  on AMD", "should I buy", "where's my stop", "how many shares", "what are the odds", "set my rules", "my practice
-  account", "alert me", "how were the earnings", "what is Pelosi buying", "how am I doing". It cannot place real orders.
+  on AMD", "what should I trade", "give me advice", "should I buy", "where's my stop", "how many shares", "what are the odds", "set my rules", "my practice
+  account", "alert me", "how were the earnings", "what is Pelosi buying", "how am I doing", "review my trades". It cannot place real orders.
 ---
 
 # Leon Trader
@@ -31,7 +31,9 @@ Read it when the user asks why, or before explaining a grade, the odds or a bloc
 | Planner | `plan AMD [--stop P] [--reward 2]` | Buy price, stop, target, closing time |
 | Odds | `odds` | 10,000 replays plus the real past record |
 | Sceptic | `sceptic` | The case against the plan |
+| **Trading Advisor** | `advise [SYMBOLS]` | Asks the whole team, then says what to do: buy, watch or no trade |
 | Risk Guard | `check` | Sizes the trade and tests every rule: PASS or BLOCKED |
+| Risk Guard | `review` | Judges finished trades and says what not to do |
 | Practice Broker | `buy AMD 8`, `sell AMD`, `book` | Practice trades only |
 | Watcher | `alert AMD above 480` | Rings once when a level is hit |
 | Live Desk | `live [--minutes 60]` | Mood, alerts, open trades, scan and news warnings every 5 minutes |
@@ -41,10 +43,18 @@ Read it when the user asks why, or before explaining a grade, the odds or a bloc
 
 Also `clock` and `settings [KEY=VALUE]`.
 
+## Giving advice
+
+For "what should I trade?", run `advise`. Give one answer first: buy, watch or no trade. Then the reason, the stop, the max
+loss and the strongest point against. The Advisor says what to do and the Risk Guard can always overrule it.
+
+"No trade" is real advice and will be common, so say it plainly. Never lower the bar because the user wants action, wants
+money fast or is trying to win back a loss. A BUY leaves a ticket ready, and still needs the user's yes.
+
 ## One trade, in order
 
 1. `mood`. If HOSTILE, say so first.
-2. `scout`. Show the top few and let the user pick. Choosing for them turns a scan into advice.
+2. `scout`. Show the top few and let the user pick, or use `advise` if they want a recommendation.
 3. `news`, then `timer`. If the breakout failed, stop there.
 4. `plan`, `odds`, `sceptic`. Give the odds verdict and every sceptic point in full, including the unwelcome ones.
 5. `check`. If BLOCKED, give the reason. Don't change a setting to get a pass unless the user asks for that setting.
@@ -92,7 +102,11 @@ order. If the tools are missing or fail, say so in one line and use Yahoo.
 3. Before `timer`, `plan`, `check`, `buy` or `sell`, read the price and hand it over with the price's own time:
    `trader.py ibkr DIS 134.95 --at EPOCH`, plus `--delayed` if it is. A live price is used for 5 minutes.
 4. Scans, odds and past bars still come from Yahoo. Say so.
-5. Never save or repeat an account number, name or login.
+5. The user starts with an Interactive Brokers trial (paper) account and places those trades themselves. Read the finished
+   orders, then save each round trip with `log`, using the real fill prices, times and exchange rate. Pass `--stop` only if
+   a stop really existed. Then run `review` and give the result and the top one or two things not to do.
+6. Don't suggest an amount of real money. When asked, show the review: under 30 trades is too few to decide.
+7. Never save or repeat an account number, name or login.
 
 ## With trader-chief
 

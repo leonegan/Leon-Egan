@@ -218,10 +218,17 @@ class Money(unittest.TestCase):
         stamp = int(core.now().timestamp())
         page = ('{"chart":{"result":[{"meta":{"regularMarketPrice":100,"previousClose":99,"regularMarketTime":%d}}]}}' % (stamp - 30)).encode()
         with mock.patch.object(core, "http", lambda *a: page), redirect_stdout(io.StringIO()):
+            core._kept.clear()
             for extra, want in (([str(stamp)], 101), ([str(stamp), "--delayed"], 100), ([str(stamp - 900)], 100)):
                 self.assertEqual(trader.main(["ibkr", "AMD", "101", "--at"] + extra), 0)
                 self.assertEqual(core.chart("AMD")["price"], want)
             self.assertEqual(trader.main(["ibkr", "AMD", "101", "--at", str(stamp + 900)]), 1)
+
+    def test_book_rings_alerts(self):
+        core.save("alerts.json", [{"symbol": "AMD", "kind": "above", "value": 99}])
+        with mock.patch.object(account, "chart", lambda s: {"price": 100, "prev": 98}), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(trader.main(["book"]), 0)
+        self.assertIn("ALERT: AMD", out.getvalue())
 
     def test_settings(self):
         with redirect_stdout(io.StringIO()) as out:
@@ -257,6 +264,46 @@ class Reading(unittest.TestCase):
         self.assertEqual((a["ticker"], a["owner"], a["did"], a["amount"], a["days_late"], a["note"]),
                          ("EXM", "spouse", "bought", "$1,000,001 to $5,000,000", 28, "Purchased 10,000 shares."))
         self.assertEqual((b["ticker"], b["owner"], b["did"], b["amount"]), ("OTH", "member", "sold part of", "$15,001 to $50,000"))
+
+
+class Review(unittest.TestCase):
+    def row(self, pnl=10, start=at(10, 0), end=at(11, 0), **kw):
+        return dict({"symbol": "KO", "stop": 9, "risk": 40, "pnl": pnl, "opened": start.isoformat(), "closed": end.isoformat()}, **kw)
+
+    def dont(self, *rows):
+        return " ".join(account.review(list(rows), core.SETTINGS)["dont"])
+
+    def test_what_not_to_do(self):
+        self.assertEqual(self.dont(self.row()), "")
+        for words, rows in (("without a stop", [self.row(stop=None, risk=None)]), ("more than your limit", [self.row(risk=80)]),
+                            ("past your stop", [self.row(-60)]), ("after", []), ("overnight", [self.row(end=at(11, 0, dt.date(2026, 12, 23)))]),
+                            ("entry hours", [self.row(start=at(9, 35))]), ("trades-per-day", [self.row()] * 4),
+                            ("average loss is bigger", [self.row(5), self.row(-30)]),
+                            ("of a loss", [self.row(-10), self.row(start=at(11, 5), end=at(11, 30))])):
+            if rows:
+                self.assertIn(words, self.dont(*rows))
+
+    def test_log(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "FOLDER", d), redirect_stdout(io.StringIO()) as out:
+            args = ["log", "KO", "10", "100", "104", "--stop", "98", "--fx", "1.25", "--opened", "2026-12-22T15:00+00:00", "--closed", "2026-12-22T16:00+00:00"]
+            self.assertEqual(trader.main(args), 0)
+            self.assertEqual(trader.main(args), 1)                       # the same trade twice
+            self.assertEqual(trader.main(args[:-1] + ["2026-12-22T14:00+00:00"]), 1)
+            self.assertEqual(trader.main(["review"]), 0)
+        self.assertEqual(len([x for x in out.getvalue().splitlines() if x.startswith("LOGGED")]), 1)
+        self.assertIn("TRIAL ACCOUNT: 1 trades, 1 winners, total €30.40", out.getvalue())
+
+
+class Advice(unittest.TestCase):
+    def test_buy_needs_everyone_to_agree(self):
+        edge, none = "SOME EDGE IN THE PAST", "NO PROVEN EDGE"
+        d = trader.decide
+        self.assertEqual(d("FRIENDLY", True, edge, .4, []), "BUY")
+        self.assertEqual(d("FRIENDLY", True, none, .4, ["x"]), "WATCH")
+        self.assertEqual(d("FRIENDLY", True, none, -.1, ["x"]), "NO")
+        self.assertEqual(d("FRIENDLY", False, edge, .4, []), "NO")
+        self.assertEqual(d("HOSTILE", True, edge, .4, []), "NO")
+        self.assertEqual(d("FRIENDLY", True, edge, .4, ["x"] * 4), "NO")
 
 
 class Safety(unittest.TestCase):

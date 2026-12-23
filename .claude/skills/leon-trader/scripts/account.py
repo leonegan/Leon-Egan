@@ -277,3 +277,47 @@ def coach(b):
                      "The average trade is positive. That is still a practice result, not a promise.")
     return {"trades": len(c), "wins": len(wins), "total": round(run, 2), "avg_r": round(avg, 2),
             "worst_drop": round(low, 2), "notes": notes}
+
+
+# ---------------------------------------------------------------- performance review
+
+def log_trade(cfg, sym, shares, entry, exit_, stop, opened, closed, fx):
+    """Record a finished trade the user made elsewhere, such as an Interactive Brokers trial account."""
+    if min(shares, entry, exit_) <= 0:
+        raise Stop("Shares and prices must be above zero.")
+    if closed < opened:
+        raise Stop("The trade cannot close before it opened.")
+    if stop is not None and not 0 < stop < entry:
+        raise Stop("The stop must be below the buy price.")
+    cost = fees(cfg, shares, entry, exit_)
+    pnl = (shares * (exit_ - entry) - cost) / fx
+    risk = (shares * (entry - stop) + cost) / fx if stop is not None else None
+    row = {"symbol": sym, "shares": shares, "entry": entry, "exit": exit_, "stop": stop, "opened": opened.isoformat(),
+           "closed": closed.isoformat(), "pnl": round(pnl, 2), "risk": risk and round(risk, 2), "r": round(pnl / risk, 2) if risk else None}
+    rows = load("trial.json", [])
+    if any(all(x[k] == row[k] for k in ("symbol", "shares", "entry", "exit", "opened", "closed")) for x in rows):
+        raise Stop("That trade is already logged.")
+    save("trial.json", sorted(rows + [row], key=lambda x: x["closed"]))
+    return row
+
+
+def review(rows, cfg):
+    """What not to do, from the user's own finished trades."""
+    dont, when = [], lambda x, k: dt.datetime.fromisoformat(x[k]).astimezone(NY)
+    wins, losses = [x["pnl"] for x in rows if x["pnl"] > 0], [-x["pnl"] for x in rows if x["pnl"] < 0]
+    add = lambda n, text: dont.append("%s (%d time%s)" % (text, n, "" if n == 1 else "s")) if n else None
+    add(sum(x.get("stop") is None for x in rows), "Don't trade without a stop")
+    add(sum(bool(x["risk"]) and x["risk"] > cfg["max_loss_per_trade"] * 1.02 for x in rows), "Don't risk more than your limit on one trade")
+    add(sum(bool(x["risk"]) and x["pnl"] < -1.3 * x["risk"] for x in rows), "Don't let a loss run past your stop")
+    add(sum(any(y["pnl"] < 0 and 0 <= (when(x, "opened") - when(y, "closed")).total_seconds() < 900 for y in rows if y is not x) for x in rows),
+        "Don't jump into a new trade within 15 minutes of a loss")
+    days = {}
+    for x in rows:
+        days[day_of(x["opened"])] = days.get(day_of(x["opened"]), 0) + 1
+    add(sum(n > cfg["max_trades_per_day"] for n in days.values()), "Don't go over your trades-per-day limit")
+    add(sum(day_of(x["opened"]) != day_of(x["closed"]) for x in rows), "Don't hold a day trade overnight")
+    add(sum(not cutoff(day_of(x["opened"]), cfg["entry_from"]) <= when(x, "opened") <= cutoff(day_of(x["opened"]), cfg["entry_until"]) for x in rows),
+        "Don't buy outside your entry hours")
+    if wins and losses and sum(losses) / len(losses) > sum(wins) / len(wins):
+        dont.append("Don't cut winners early: your average loss is bigger than your average win")
+    return {"trades": len(rows), "wins": len(wins), "total": round(sum(x["pnl"] for x in rows), 2), "dont": dont}
