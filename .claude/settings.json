@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "agiprolabs-claude-trading-skills": {
+      "source": {
+        "source": "github",
+        "repo": "agiprolabs/claude-trading-skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "trading-skills@agiprolabs-claude-trading-skills": true
+  }
+}
