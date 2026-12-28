@@ -1,12 +1,11 @@
 ---
 name: leon-trader
 description: >-
-  A day trading team for US stocks, with a practice account in euro and all times in Irish time. Fifteen
-  agents: trading advisor, market mood, scout (breakouts and daily setups), news, timer, planner, odds, sceptic, risk guard,
-  practice broker, watcher, live desk, earnings, Congress trades and coach. Use it whenever the user talks about
-  trading or stocks: "scan the market", "what's moving", "watch the market live", "is the market open", "any news
-  on AMD", "what should I trade", "give me advice", "should I buy", "where's my stop", "how many shares", "what are the odds", "set my rules", "my practice
-  account", "alert me", "how were the earnings", "what is Pelosi buying", "how am I doing", "review my trades". It cannot place real orders.
+  Day trading practice for US stocks, with a practice account in euro and Irish times. Use it only when the user asks for
+  day trading, breakouts, a market scan, the practice account, a trade plan, odds, alerts, Congress trades or a review of
+  finished trades: "scan the market", "what's moving", "practice buy", "my practice account", "what are the odds",
+  "alert me", "review my trades", "what is Pelosi buying". For investing, shares the user owns, or "should I buy or
+  sell", use leon-investor. It cannot place real orders.
 ---
 
 # Leon Trader
