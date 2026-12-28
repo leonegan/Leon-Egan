@@ -49,11 +49,11 @@ def headlines(sym, t, hours=24):
     return sorted(out, key=lambda x: x["when"], reverse=True)
 
 
-def warnings(sym, name, t):
+def warnings(sym, name, t, hours=24):
     """Risky headlines whose title is really about this company (feeds also carry other firms' news)."""
     first = re.sub(r"^The ", "", name).split()[0].strip(",.")
     rx = re.compile(r"\b(%s|%s)\b" % (re.escape(first), re.escape(sym)), re.I)
-    return [h for h in headlines(sym, t) if RISKY & set(h["topics"]) and rx.search(h["title"])]
+    return [h for h in headlines(sym, t, hours) if RISKY & set(h["topics"]) and rx.search(h["title"])]
 
 
 # ---------------------------------------------------------------- SEC
