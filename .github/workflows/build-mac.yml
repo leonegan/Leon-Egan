@@ -41,6 +41,14 @@ jobs:
           ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process \
             --skip-gui-tests build/DropCrowd_artefacts/Release/VST3/DropCrowd.vst3
 
+      - name: Validate the Audio Unit with Apple auval (Ableton Live, Logic)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build/DropCrowd_artefacts/Release/AU/DropCrowd.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 3
+          auval -v aufx Dcr1 Drcw
+
       - name: Render demo
         run: |
           RENDER=$(find build -name DropCrowdRender -type f -perm -u+x | head -1)

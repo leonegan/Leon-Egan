@@ -2,7 +2,7 @@
 
 ![DropCrowd](assets/cover.png)
 
-A Mac plugin (VST3 + AU) for **FL Studio**. Put it on your **Master** and your
+A Mac plugin (VST3 + AU) for **FL Studio**, **Ableton Live** and other DAWs (Logic, Bitwig, Reaper). Put it on your **Master** and your
 track plays through a **club sound system** with a **real crowd** around you:
 
 - **Auto mode** – listens to your song. The crowd **rises with your build-up**

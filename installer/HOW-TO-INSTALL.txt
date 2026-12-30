@@ -1,5 +1,5 @@
-DROPCROWD - INSTALL ON MAC (FL Studio)
-======================================
+DROPCROWD - INSTALL ON MAC (FL Studio, Ableton Live, Logic)
+==========================================================
 
 EASY WAY
 1. Close FL Studio.
@@ -8,15 +8,24 @@ EASY WAY
 3. Open FL Studio -> Options -> Manage plugins -> "Find more plugins".
 4. Mixer -> click the Master track -> empty slot -> DropCrowd.
 
+ABLETON LIVE
+1. Install with the EASY WAY above (close Ableton first).
+2. Ableton -> Settings (Cmd + ,) -> Plug-Ins.
+3. Turn ON "Use Audio Units v2" and "Use VST3 Plug-In System Folders".
+4. Click "Rescan".
+5. Browser -> Plug-Ins -> DropCrowd. Drag it onto the MAIN track, last in the chain.
+   (AU and VST3 both work. Pick one, not both.)
+
 MANUAL WAY (if the easy way is blocked)
 1. Copy DropCrowd.vst3 to:      ~/Library/Audio/Plug-Ins/VST3/
 2. Copy DropCrowd.component to: ~/Library/Audio/Plug-Ins/Components/
 3. Open Terminal and paste this one line:
    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/DropCrowd.vst3 ~/Library/Audio/Plug-Ins/Components/DropCrowd.component
 4. FL Studio -> Options -> Manage plugins -> "Find more plugins".
+   Ableton -> Settings -> Plug-Ins -> Rescan.
 
 USING IT
-- Put it LAST on the Master track.
+- Put it LAST on the Master track (Ableton: the Main track).
 - Press play. AUTO mode listens for your build-up and drop.
 - MANUAL mode: hold BUILD, then press DROP!
 - CLUB SYSTEM knob = how much your track sounds like club speakers.
@@ -24,4 +33,4 @@ USING IT
 
 YOUR OWN CROWD SOUNDS (optional)
 Put files in ~/Music/DropCrowd/Samples/<folder>/ using folders:
-bed, cheer, shout, whistle, applause, clap. Restart FL Studio.
+bed, cheer, shout, whistle, applause, clap. Restart FL Studio or Ableton.
